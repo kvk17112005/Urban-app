@@ -1,0 +1,21 @@
+{
+  "name": "urban-live-demo-react",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "spring": "powershell -ExecutionPolicy Bypass -File ./run-spring.ps1",
+    "tomcat": "powershell -ExecutionPolicy Bypass -File ./run-tomcat.ps1"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.1.1",
+    "vite": "^7.2.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "dotenv": "^16.6.1",
+    "pg": "^8.16.3"
+  }
+}

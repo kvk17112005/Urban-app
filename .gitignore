@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+*.log
+
+# Java build and runtime output
+urban-spring/target/
+apache-tomcat-10.1.63/
