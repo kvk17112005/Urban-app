@@ -1,5 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import legacyHtml from '../urban-spring/src/main/resources/static/index.html?raw';
+import legacyHtml from '../urban-spring/src/main/resources/legacy-index.html?raw';
+
+const DEMO_ACCOUNTS = [
+  ['Customer', 'customer@urban.app', 'Customer@2026'],
+  ['Store', 'store@urban.app', 'Store@2026'],
+  ['Rider', 'rider@urban.app', 'Rider@2026'],
+  ['Admin', 'admin@urban.app', 'UrbanAdmin@2026']
+];
 
 function readLegacyPage(html) {
   const page = new DOMParser().parseFromString(html, 'text/html');
@@ -26,6 +33,72 @@ export default function App() {
       new Function(script)();
     }
   }, [legacy]);
+
+  useEffect(() => {
+    const credentialStyle = document.createElement('style');
+    credentialStyle.textContent = `
+      .demo-credentials{margin-top:4px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+      .demo-credentials h3{font-size:.9rem}
+      .demo-credentials-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+      .demo-account{min-height:58px;text-align:left;padding:8px 10px;display:grid;gap:2px;line-height:1.25}
+      .demo-account strong{font-size:.82rem}
+      .demo-account small{color:var(--muted);font-size:.68rem;overflow-wrap:anywhere}
+      @media(max-width:640px){.demo-credentials-grid{grid-template-columns:1fr}}
+    `;
+    document.head.appendChild(credentialStyle);
+
+    const fillAccount = (email, password) => {
+      const loginButton = [...document.querySelectorAll('.seg button')].find((button) => button.textContent.trim() === 'Login');
+      loginButton?.click();
+      window.setTimeout(() => {
+        const emailInput = document.getElementById('lg-email');
+        const passwordInput = document.getElementById('lg-pw');
+        if (emailInput) emailInput.value = email;
+        if (passwordInput) passwordInput.value = password;
+        emailInput?.dispatchEvent(new Event('input', { bubbles: true }));
+        passwordInput?.dispatchEvent(new Event('input', { bubbles: true }));
+        window.setTimeout(() => {
+          document.getElementById('authform')?.requestSubmit();
+        }, 30);
+      }, 20);
+    };
+
+    const addCredentials = () => {
+      const modalBody = document.querySelector('.modal .body');
+      if (!modalBody || modalBody.querySelector('.demo-credentials')) return;
+
+      const panel = document.createElement('div');
+      panel.className = 'demo-credentials';
+      panel.innerHTML = `
+        <h3>Demo accounts</h3>
+        <div class="demo-credentials-grid">
+          ${DEMO_ACCOUNTS.map(([label, email, password]) => `
+            <button type="button" class="demo-account" data-email="${email}" data-password="${password}">
+              <strong>${label}</strong>
+              <small>${email}</small>
+            </button>
+          `).join('')}
+        </div>
+      `;
+      panel.querySelectorAll('.demo-account').forEach((button) => {
+        button.title = `Fill ${button.querySelector('strong').textContent} credentials`;
+        button.addEventListener('click', () => fillAccount(
+          button.dataset.email,
+          button.dataset.password
+        ));
+      });
+      modalBody.appendChild(panel);
+    };
+
+    addCredentials();
+    const observer = new MutationObserver(addCredentials);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      credentialStyle.remove();
+    };
+  }, []);
 
   return (
     <>

@@ -227,6 +227,7 @@ async function initializeDatabase() {
   }
   await pool.query('DELETE FROM auth_sessions WHERE expires_at <= NOW()');
   await bootstrapAdmin();
+  await bootstrapDemoAccounts();
 }
 
 async function bootstrapAdmin() {
@@ -239,6 +240,10 @@ async function bootstrapAdmin() {
   const existing = await pool.query('SELECT role FROM users WHERE email = $1', [email]);
   if (existing.rows[0]) {
     if (existing.rows[0].role !== 'admin') throw new Error('BOOTSTRAP_ADMIN_EMAIL belongs to a non-admin account.');
+    await pool.query(
+      'UPDATE users SET password_hash = $1, name = $2, status = $3 WHERE email = $4',
+      [await hashPassword(password), 'URBAN Admin', 'active', email]
+    );
     return;
   }
   await pool.query(
@@ -246,6 +251,62 @@ async function bootstrapAdmin() {
      VALUES ($1, $2, 'URBAN Admin', 'admin', 'active')`,
     [email, await hashPassword(password)]
   );
+}
+
+async function bootstrapDemoAccounts() {
+  const accounts = [
+    {
+      email: process.env.DEMO_CUSTOMER_EMAIL || 'customer@urban.app',
+      password: process.env.DEMO_CUSTOMER_PASSWORD || 'Customer@2026',
+      name: 'Demo Customer',
+      role: 'customer',
+      status: 'active',
+      storeId: null,
+      vehicle: null
+    },
+    {
+      email: process.env.DEMO_STORE_EMAIL || 'store@urban.app',
+      password: process.env.DEMO_STORE_PASSWORD || 'Store@2026',
+      name: 'Demo Store',
+      role: 'store',
+      status: 'active',
+      storeId: 'A',
+      vehicle: null
+    },
+    {
+      email: process.env.DEMO_RIDER_EMAIL || 'rider@urban.app',
+      password: process.env.DEMO_RIDER_PASSWORD || 'Rider@2026',
+      name: 'Demo Rider',
+      role: 'rider',
+      status: 'approved',
+      storeId: null,
+      vehicle: 'Demo Bike'
+    }
+  ];
+
+  await pool.query("UPDATE stores SET status = 'approved', open = TRUE WHERE id = 'A'");
+
+  for (const account of accounts) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email)) {
+      throw new Error(`Invalid demo account email: ${account.email}`);
+    }
+    if (account.password.length < 8 || account.password.length > 128) {
+      throw new Error(`Demo password for ${account.email} must be between 8 and 128 characters.`);
+    }
+
+    await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, status, store_id, vehicle)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (email) DO UPDATE SET
+         password_hash = EXCLUDED.password_hash,
+         name = EXCLUDED.name,
+         role = EXCLUDED.role,
+         status = EXCLUDED.status,
+         store_id = EXCLUDED.store_id,
+         vehicle = EXCLUDED.vehicle`,
+      [account.email.trim().toLowerCase(), await hashPassword(account.password), account.name, account.role, account.status, account.storeId, account.vehicle]
+    );
+  }
 }
 
 function json(response, status, body) {
