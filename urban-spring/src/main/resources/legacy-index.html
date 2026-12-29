@@ -334,9 +334,13 @@ function shop(u){
   </main>`;
 }
 function myOrders(u){
-  const mine=S.orders.filter(o=>o.cust===u.email);
+  const mine=S.orders.filter(o=>o.cust===u.email).sort((a,b)=>{
+    return (b.createdAt ? new Date(b.createdAt).getTime() : b.id)-(a.createdAt ? new Date(a.createdAt).getTime() : a.id);
+  });
   return `<h2 style="margin-top:20px">My orders</h2><button class="link" data-a="view" data-x="shop">â† Continue shopping</button>
-  ${mine.length?mine.map(o=>`<div class="panel"><div class="row between"><h3>Order #${o.id}</h3><span class="price">${rs(o.total)}</span></div>${stepper(o)}<p class="muted">${orderLines(o)} Â· Cash on Delivery</p>
+  ${mine.length?mine.map(o=>`<div class="panel"><div class="row between"><h3>Order #${o.id}</h3><span class="price">${rs(o.total)}</span></div>
+    ${o.createdAt?`<p class="muted" style="margin:0 0 10px">Placed ${esc(new Date(o.createdAt).toLocaleString())}</p>`:''}
+    ${stepper(o)}<p class="muted">${orderLines(o)} Â· Cash on Delivery</p>
     ${!['cancelled','delivered'].includes(o.status)?`<p class="muted" style="margin-bottom:0">Delivery code â€” give it to the rider only when your order arrives</p><div class="otp">${o.drop}</div>`:''}
     ${['store_pending','accepted'].includes(o.status)?`<button data-a="cancel" data-x="${o.id}">Cancel order</button>`:''}</div>`).join(''):'<p class="muted">No orders yet.</p>'}`;
 }

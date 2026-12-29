@@ -1085,7 +1085,8 @@ function publicOrder(row, user) {
     status: row.status,
     hist: Array.isArray(row.history) ? row.history : [],
     tried: row.tried_stores || [],
-    comm: Number(row.commission || 0)
+    comm: Number(row.commission || 0),
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : null
   };
   if (user && user.role === 'customer' && Number(row.customer_user_id) === user.id) order.cust = row.customer_email;
   if (user && (user.role === 'admin' || (user.role === 'rider' && Number(row.rider_user_id) === user.id))) {
