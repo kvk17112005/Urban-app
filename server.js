@@ -1,13 +1,22 @@
+import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
+import path from 'path';
+
+const require = createRequire(import.meta.url);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 'use strict';
 
 require('dotenv').config();
 
 const http = require('http');
 const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const { promisify } = require('util');
 const { Pool } = require('pg');
+const { initializeApp: initializeFirebaseAdminApp, applicationDefault, cert } = require('firebase-admin/app');
+const { getAuth: getFirebaseAuth } = require('firebase-admin/auth');
 
 const port = Number(process.env.PORT || 3000);
 const demoFile = path.join(__dirname, 'URBAN Live Demo 1.html');
@@ -56,7 +65,7 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS users (
       id BIGSERIAL PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL,
+      password_hash TEXT,
       name TEXT NOT NULL,
       role TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active',
@@ -170,6 +179,9 @@ async function initializeDatabase() {
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS rider_user_id BIGINT REFERENCES users(id);
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS tried_stores TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS firebase_uid TEXT;
+    ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS users_firebase_uid_uidx ON users(firebase_uid) WHERE firebase_uid IS NOT NULL;
     ALTER TABLE products ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE product_variants ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0;
     CREATE INDEX IF NOT EXISTS orders_customer_user_idx ON orders(customer_user_id, created_at DESC);
@@ -502,6 +514,71 @@ async function login(request, response) {
   const user = publicUser(userResult.rows[0]);
   await audit(pool, user, 'auth.login', 'user', user.id, null, { email: user.email, role: user.role });
   await createSession(response, request, result.rows[0].id);
+  return json(response, 200, { user });
+}
+
+let firebaseAdminAuth;
+
+function firebaseAuth() {
+  if (firebaseAdminAuth) return firebaseAdminAuth;
+
+  const credentialPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  const options = credentialPath
+    ? { credential: cert(JSON.parse(fs.readFileSync(path.resolve(credentialPath), 'utf8'))) }
+    : { credential: applicationDefault() };
+  initializeFirebaseAdminApp(options);
+  firebaseAdminAuth = getFirebaseAuth();
+  return firebaseAdminAuth;
+}
+
+async function googleLogin(request, response) {
+  const body = await readJson(request);
+  const idToken = typeof body.idToken === 'string' ? body.idToken : '';
+  if (!idToken) throw httpError(400, 'A Google sign-in token is required.');
+
+  let decoded;
+  try {
+    decoded = await firebaseAuth().verifyIdToken(idToken);
+  } catch {
+    throw httpError(401, 'Google sign-in could not be verified.');
+  }
+
+  if (!decoded.email || decoded.email_verified !== true) {
+    throw httpError(401, 'A verified Google email address is required.');
+  }
+
+  const email = decoded.email.trim().toLowerCase();
+  const name = typeof decoded.name === 'string' && decoded.name.trim()
+    ? decoded.name.trim().slice(0, 100)
+    : email.split('@')[0];
+  const existing = await pool.query(
+    'SELECT id, firebase_uid, email FROM users WHERE firebase_uid = $1 OR email = $2 LIMIT 1',
+    [decoded.uid, email]
+  );
+
+  let userId;
+  if (existing.rows[0]) {
+    if (existing.rows[0].firebase_uid && existing.rows[0].firebase_uid !== decoded.uid) {
+      throw httpError(409, 'This Google account is already linked to another Urban account.');
+    }
+    userId = existing.rows[0].id;
+    await pool.query(
+      'UPDATE users SET firebase_uid = COALESCE(firebase_uid, $1), name = CASE WHEN name IS NULL OR name = \'\' THEN $2 ELSE name END WHERE id = $3',
+      [decoded.uid, name, userId]
+    );
+  } else {
+    const inserted = await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, status, firebase_uid)
+       VALUES ($1, NULL, $2, 'customer', 'active', $3) RETURNING id`,
+      [email, name, decoded.uid]
+    );
+    userId = inserted.rows[0].id;
+  }
+
+  const userResult = await pool.query(`${userQuery} WHERE u.id = $1`, [userId]);
+  const user = publicUser(userResult.rows[0]);
+  await audit(pool, user, 'auth.google.login', 'user', user.id, null, { email: user.email, role: user.role });
+  await createSession(response, request, userId);
   return json(response, 200, { user });
 }
 
@@ -1111,6 +1188,7 @@ const server = http.createServer(async (request, response) => {
     try {
       if (url.pathname === '/api/auth/signup' && request.method === 'POST') return await createAccount(request, response);
       if (url.pathname === '/api/auth/login' && request.method === 'POST') return await login(request, response);
+      if (url.pathname === '/api/auth/google' && request.method === 'POST') return await googleLogin(request, response);
       if (url.pathname === '/api/auth/me' && request.method === 'GET') {
         return json(response, 200, { user: await findSessionUser(request) });
       }

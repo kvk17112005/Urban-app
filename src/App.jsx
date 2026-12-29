@@ -1,5 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import legacyHtml from '../urban-spring/src/main/resources/legacy-index.html?raw';
+import { signInWithGoogle } from './firebase.js';
+
+window.urbanSignInWithGoogle = signInWithGoogle;
 
 const DEMO_ACCOUNTS = [
   ['Customer', 'customer@urban.app', 'Customer@2026'],

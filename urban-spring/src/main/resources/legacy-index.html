@@ -229,6 +229,12 @@ const A={
     const {user}=await authRequest('/api/auth/login',{email:val('lg-email').trim().toLowerCase(),password:val('lg-pw')});
     await signInUser(user);
   },
+  async google(){
+    if(typeof window.urbanSignInWithGoogle!== 'function')throw new Error('Google sign-in is not configured.');
+    const idToken=await window.urbanSignInWithGoogle();
+    const {user}=await authRequest('/api/auth/google',{idToken});
+    await signInUser(user);
+  },
   async logout(){
     await authRequest('/api/auth/logout',{});
     USER=null;CART={};ses('cart',null);UI.view='shop';UI.drawer=false;UI.modal=false;UI.profileMenu=false;UI.accountView='';
@@ -360,7 +366,10 @@ function loginModal(){
       ${UI.su==='store'?'<label class="f">Shop name<input id="su-shop"></label>':''}${UI.su==='rider'?'<label class="f">Vehicle number<input id="su-veh"></label>':''}`:''}
     ${UI.err?`<span class="err" role="alert">${esc(UI.err)}</span>`:''}
     <button class="pri" type="submit" data-a="${su?'signup':'login'}">${su?'Create account':'Continue'}</button>
-    ${!su?`<span class="muted">Your account is securely stored in the Urban database.</span>`:''}
+    ${!su?`
+      <button type="button" data-a="google" style="width:100%">Continue with Google</button>
+      <span class="muted">Your account is securely stored in the Urban database.</span>
+    `:''}
    </form></div></div>`;
 }
 function accountDialog(u){
