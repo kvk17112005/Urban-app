@@ -17,12 +17,14 @@ const { promisify } = require('util');
 const { Pool } = require('pg');
 const { initializeApp: initializeFirebaseAdminApp, applicationDefault, cert } = require('firebase-admin/app');
 const { getAuth: getFirebaseAuth } = require('firebase-admin/auth');
+const { getMessaging: getFirebaseMessaging } = require('firebase-admin/messaging');
 
 const port = Number(process.env.PORT || 3000);
 const demoFile = path.join(__dirname, 'URBAN Live Demo 1.html');
 const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 7;
 const RADIUS_KM = 5;
+const ASSIGNMENT_RADII_KM = [5, 10, 15];
 const PRICE_TOLERANCE = 0.10;
 const COMMISSION_RATE = 0.10;
 const WEIGHTS = { availability: 0.40, distance: 0.25, preparation: 0.20, reliability: 0.15 };
@@ -178,8 +180,30 @@ async function initializeDatabase() {
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_user_id BIGINT REFERENCES users(id);
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS rider_user_id BIGINT REFERENCES users(id);
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS tried_stores TEXT[] NOT NULL DEFAULT '{}';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_lat DOUBLE PRECISION;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_lng DOUBLE PRECISION;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_lat DOUBLE PRECISION;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_lng DOUBLE PRECISION;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_distance_km DOUBLE PRECISION;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS estimated_minutes INTEGER;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS payout NUMERIC(10,2);
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS incentive NUMERIC(10,2) NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS heavy_order BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS assignment_radius_km INTEGER NOT NULL DEFAULT 2;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS assignment_broadcast_at TIMESTAMPTZ;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS assignment_deadline TIMESTAMPTZ;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS assignment_attempt INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS assignment_status TEXT;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS rejected_rider_ids BIGINT[] NOT NULL DEFAULT '{}';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS waiting_started_at TIMESTAMPTZ;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS firebase_uid TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS online BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS available BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS location_updated_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS fcm_token TEXT;
     ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS users_firebase_uid_uidx ON users(firebase_uid) WHERE firebase_uid IS NOT NULL;
     ALTER TABLE products ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0;
@@ -307,16 +331,20 @@ async function bootstrapDemoAccounts() {
     }
 
     await pool.query(
-      `INSERT INTO users (email, password_hash, name, role, status, store_id, vehicle)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO users (email, password_hash, name, role, status, store_id, vehicle, lat, lng)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (email) DO UPDATE SET
          password_hash = EXCLUDED.password_hash,
          name = EXCLUDED.name,
          role = EXCLUDED.role,
          status = EXCLUDED.status,
          store_id = EXCLUDED.store_id,
-         vehicle = EXCLUDED.vehicle`,
-      [account.email.trim().toLowerCase(), await hashPassword(account.password), account.name, account.role, account.status, account.storeId, account.vehicle]
+         vehicle = EXCLUDED.vehicle,
+         lat = EXCLUDED.lat,
+         lng = EXCLUDED.lng`,
+      [account.email.trim().toLowerCase(), await hashPassword(account.password), account.name,
+        account.role, account.status, account.storeId, account.vehicle,
+        account.role === 'rider' ? CENTER.lat : null, account.role === 'rider' ? CENTER.lng : null]
     );
   }
 }
@@ -364,7 +392,12 @@ function publicUser(row, includePhone = true) {
     role: row.role,
     status: row.status,
     storeId: row.store_id || undefined,
-    vehicle: row.vehicle || undefined
+    vehicle: row.vehicle || undefined,
+    lat: row.lat == null ? undefined : Number(row.lat),
+    lng: row.lng == null ? undefined : Number(row.lng),
+    online: Boolean(row.online),
+    available: row.available !== false,
+    locationUpdatedAt: row.location_updated_at ? new Date(row.location_updated_at).toISOString() : null
   };
   if (includePhone && user.role === 'customer' && row.phone) user.phone = row.phone;
   if (row.store_id) {
@@ -383,7 +416,8 @@ function publicUser(row, includePhone = true) {
 }
 
 const userQuery = `
-  SELECT u.id, u.email, u.name, u.role, u.status, u.store_id, u.vehicle, u.phone,
+  SELECT u.id, u.email, u.name, u.role, u.status, u.store_id, u.vehicle, u.phone, u.lat, u.lng,
+         u.online, u.available, u.location_updated_at,
          s.name AS store_name, s.lat, s.lng, s.prep_minutes,
          s.reliability, s.status AS store_status, s.open
   FROM users u LEFT JOIN stores s ON s.id = u.store_id
@@ -478,9 +512,10 @@ async function createAccount(request, response) {
     }
     const status = role === 'rider' ? 'pending' : 'active';
     const inserted = await client.query(
-      `INSERT INTO users (email, password_hash, name, role, status, store_id, vehicle, phone)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [email, await hashPassword(password), name, role, status, storeId, role === 'rider' ? (vehicle || 'Bike') : null, phone || null]
+      `INSERT INTO users (email, password_hash, name, role, status, store_id, vehicle, phone, lat, lng)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [email, await hashPassword(password), name, role, status, storeId, role === 'rider' ? (vehicle || 'Bike') : null,
+        phone || null, role === 'rider' ? CENTER.lat : null, role === 'rider' ? CENTER.lng : null]
     );
     const actor = { id: inserted.rows[0].id, email, name, role };
     await audit(client, actor, 'account.created', 'user', inserted.rows[0].id, null, { email, name, role, status });
@@ -518,6 +553,19 @@ async function login(request, response) {
 }
 
 let firebaseAdminAuth;
+let firebaseAdminMessaging;
+
+function firebaseMessaging() {
+  if (firebaseAdminMessaging) return firebaseAdminMessaging;
+  const credentialPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  const options = credentialPath
+    ? { credential: cert(JSON.parse(fs.readFileSync(path.resolve(credentialPath), 'utf8'))) }
+    : { credential: applicationDefault() };
+  const existingApps = require('firebase-admin/app').getApps();
+  if (!existingApps.length) initializeFirebaseAdminApp(options);
+  firebaseAdminMessaging = getFirebaseMessaging();
+  return firebaseAdminMessaging;
+}
 
 function firebaseAuth() {
   if (firebaseAdminAuth) return firebaseAdminAuth;
@@ -587,6 +635,107 @@ function distanceKm(lat1, lng1, lat2, lng2) {
   const a = Math.sin(radians(lat2 - lat1) / 2) ** 2
     + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(radians(lng2 - lng1) / 2) ** 2;
   return 2 * 6371.0088 * Math.asin(Math.sqrt(a));
+}
+
+function peakAndDemandIncentive(now = new Date()) {
+  const hour = now.getHours();
+  const peak = (hour >= 7 && hour < 10) || (hour >= 18 && hour < 22);
+  return { peak, amount: peak ? 15 : 0 };
+}
+
+function calculatePayout(order, distanceKmValue, now = new Date(), demandCount = 0) {
+  const peak = peakAndDemandIncentive(now);
+  const waitingMinutes = order.waiting_started_at
+    ? Math.max(0, Math.floor((now.getTime() - new Date(order.waiting_started_at).getTime()) / 60000) - 5)
+    : 0;
+  const heavyCharge = order.heavy_order ? 20 : 0;
+  const demandCharge = demandCount >= 5 ? 10 : 0;
+  const waitingCharge = waitingMinutes * 2;
+  const incentive = peak.amount + demandCharge + Number(order.incentive || 0);
+  const total = Math.max(25, 10 + (Math.max(0, distanceKmValue) * 5) + heavyCharge + incentive + waitingCharge);
+  return {
+    payout: Math.round(total * 100) / 100,
+    incentive: Math.round(incentive * 100) / 100,
+    waitingCharge,
+    heavyCharge,
+    peak: peak.peak,
+    demandCharge
+  };
+}
+
+async function assignmentSnapshot(client, order, now = new Date()) {
+  const store = await client.query('SELECT lat, lng FROM stores WHERE id = $1', [order.store_id]);
+  const distance = distanceKm(
+    Number(store.rows[0].lat),
+    Number(store.rows[0].lng),
+    CENTER.lat,
+    CENTER.lng
+  );
+  const demand = await client.query(
+    `SELECT COUNT(*)::int AS count FROM orders
+     WHERE status = 'ready_for_pickup' AND rider_user_id IS NULL`
+  );
+  const calculation = calculatePayout(order, distance, now, demand.rows[0].count);
+  return {
+    distance,
+    eta: Math.max(12, Math.ceil(distance * 4 + 8)),
+    ...calculation
+  };
+}
+
+async function broadcastOrder(client, order, now = new Date()) {
+  const snapshot = await assignmentSnapshot(client, order, now);
+  const pickup = await client.query('SELECT lat, lng FROM stores WHERE id = $1', [order.store_id]);
+  const pickupLat = Number(pickup.rows[0].lat);
+  const pickupLng = Number(pickup.rows[0].lng);
+  const broadcastAt = now.toISOString();
+  const deadline = new Date(now.getTime() + 15_000).toISOString();
+  await client.query(
+    `UPDATE orders SET
+       pickup_lat = (SELECT lat FROM stores WHERE id = $2),
+       pickup_lng = (SELECT lng FROM stores WHERE id = $2),
+       delivery_lat = $3, delivery_lng = $4,
+       delivery_distance_km = $5, estimated_minutes = $6,
+       payout = $7, incentive = $8, heavy_order = $9,
+       assignment_status = 'broadcasting',
+       assignment_broadcast_at = COALESCE(assignment_broadcast_at, $10::timestamptz),
+       assignment_deadline = $11::timestamptz,
+       waiting_started_at = COALESCE(waiting_started_at, $10::timestamptz)
+     WHERE id = $1`,
+    [order.id, order.store_id, CENTER.lat, CENTER.lng, snapshot.distance, snapshot.eta,
+      snapshot.payout, snapshot.incentive, order.heavy_order, broadcastAt, deadline]
+  );
+  const radius = Number(order.assignment_radius_km || 5);
+  const riders = await client.query(
+    `SELECT id, email, fcm_token, lat, lng
+     FROM users
+     WHERE role = 'rider' AND status = 'approved'
+       AND online = TRUE AND available = TRUE
+       AND lat IS NOT NULL AND lng IS NOT NULL
+       AND location_updated_at >= NOW() - INTERVAL '90 seconds'
+       AND NOT (id = ANY($1::bigint[]))
+       AND (6371 * acos(
+         cos(radians($2)) * cos(radians(lat)) *
+         cos(radians(lng) - radians($3)) +
+         sin(radians($2)) * sin(radians(lat))
+       )) <= $4`,
+    [order.rejected_rider_ids || [], pickupLat, pickupLng, radius]
+  );
+  const tokens = riders.rows.map(rider => rider.fcm_token).filter(Boolean);
+  if (tokens.length) {
+    try {
+      await firebaseMessaging().sendEachForMulticast({
+        tokens,
+        notification: {
+          title: `New delivery request - ${snapshot.payout.toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}`,
+          body: `${snapshot.distance.toFixed(1)} km pickup • ${snapshot.eta} min estimated`
+        },
+        data: { orderId: String(order.id), payout: String(snapshot.payout), radius: String(radius) }
+      });
+    } catch (error) {
+      console.error('FCM rider broadcast failed:', error.message);
+    }
+  }
 }
 
 function orderSnapshot(order) {
@@ -732,6 +881,50 @@ async function getOrderForUpdate(client, value) {
   return result.rows[0];
 }
 
+async function advanceAssignmentSearch() {
+  const now = new Date();
+  const result = await pool.query(
+    `SELECT * FROM orders
+     WHERE status = 'ready_for_pickup'
+       AND rider_user_id IS NULL
+       AND assignment_status = 'broadcasting'
+       AND assignment_deadline <= $1
+     FOR UPDATE`,
+    [now]
+  );
+  for (const order of result.rows) {
+    const attempt = Number(order.assignment_attempt || 0) + 1;
+    const radius = ASSIGNMENT_RADII_KM[Math.min(attempt, ASSIGNMENT_RADII_KM.length - 1)];
+    const extraIncentive = attempt >= 2 ? 10 : attempt >= 1 ? 5 : 0;
+    await pool.query(
+      `UPDATE orders SET
+         assignment_attempt = $2,
+         assignment_radius_km = $3,
+         assignment_deadline = $4::timestamptz,
+         incentive = GREATEST(incentive, $5),
+         assignment_status = 'broadcasting'
+       WHERE id = $1`,
+      [order.id, attempt, radius, new Date(now.getTime() + 15_000), extraIncentive]
+    );
+    const updated = (await pool.query('SELECT * FROM orders WHERE id = $1', [order.id])).rows[0];
+    await broadcastOrder(pool, updated, now);
+  }
+}
+
+async function refreshWaitingPayouts() {
+  const result = await pool.query(
+    `SELECT * FROM orders
+     WHERE status = 'ready_for_pickup'
+       AND rider_user_id IS NULL
+       AND waiting_started_at <= NOW() - INTERVAL '5 minutes'`
+  );
+  for (const order of result.rows) {
+    const snapshot = await assignmentSnapshot(pool, order);
+    await pool.query('UPDATE orders SET payout = $2, incentive = $3 WHERE id = $1',
+      [order.id, snapshot.payout, snapshot.incentive]);
+  }
+}
+
 async function placeOrder(client, user, body, requestId) {
   requireRole(user, ['customer']);
   await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
@@ -853,6 +1046,40 @@ async function updateCart(user, body, requestId) {
 async function mutate(client, user, action, body, requestId) {
   if (action === 'place-order') return placeOrder(client, user, body, requestId);
 
+  if (action === 'rider-presence') {
+    requireRole(user, ['rider']);
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      throw httpError(400, 'A valid GPS location is required.');
+    }
+    await client.query(
+      `UPDATE users SET lat = $2, lng = $3, online = TRUE, available = TRUE,
+         location_updated_at = NOW(), fcm_token = COALESCE($4, fcm_token)
+       WHERE id = $1`,
+      [user.id, lat, lng, typeof body.fcmToken === 'string' ? body.fcmToken : null]
+    );
+    return { ok: true };
+  }
+
+  if (action === 'rider-offline') {
+    requireRole(user, ['rider']);
+    await client.query('UPDATE users SET online = FALSE, available = FALSE WHERE id = $1', [user.id]);
+    return { ok: true };
+  }
+
+  if (action === 'rider-unavailable') {
+    requireRole(user, ['rider']);
+    await client.query('UPDATE users SET available = FALSE WHERE id = $1', [user.id]);
+    return { ok: true };
+  }
+
+  if (action === 'rider-available') {
+    requireRole(user, ['rider']);
+    await client.query('UPDATE users SET available = TRUE, online = TRUE, location_updated_at = NOW() WHERE id = $1', [user.id]);
+    return { ok: true };
+  }
+
   if (action === 'approve-store' || action === 'suspend-store' || action === 'toggle-store') {
     requireRole(user, action === 'toggle-store' ? ['store', 'admin'] : ['admin']);
     const storeId = String(body.storeId || '');
@@ -894,6 +1121,61 @@ async function mutate(client, user, action, body, requestId) {
     );
     await audit(client, user, action, 'user', before.id, before, updated.rows[0], {}, requestId);
     return { message: `${updated.rows[0].name} approved.` };
+  }
+
+  if (action === 'accept-rider-order') {
+    requireRole(user, ['rider']);
+    const order = await getOrderForUpdate(client, body.orderId);
+    if (order.status !== 'ready_for_pickup' || order.rider_user_id) {
+      throw httpError(409, 'This request has already been assigned.');
+    }
+    const riderLocation = await client.query('SELECT lat, lng FROM users WHERE id = $1', [user.id]);
+    const riderDistance = riderLocation.rows[0]?.lat == null
+      ? 0
+      : distanceKm(Number(riderLocation.rows[0].lat), Number(riderLocation.rows[0].lng),
+        Number(order.pickup_lat), Number(order.pickup_lng));
+    if (riderDistance > Number(order.assignment_radius_km || 2)) {
+      throw httpError(409, 'This request is outside your current search radius.');
+    }
+    if ((order.rejected_rider_ids || []).map(Number).includes(Number(user.id))) {
+      throw httpError(409, 'You rejected this request.');
+    }
+    const accepted = await client.query(
+      `UPDATE orders SET rider_email = $2, rider_user_id = $3,
+         status = 'rider_assigned', assignment_status = 'assigned'
+       WHERE id = $1 AND status = 'ready_for_pickup' AND rider_user_id IS NULL
+         AND NOT ($3 = ANY(rejected_rider_ids))
+       RETURNING *`,
+      [order.id, user.email, user.id]
+    );
+    if (!accepted.rows[0]) throw httpError(409, 'Another rider confirmed this request first.');
+    await client.query('UPDATE users SET available = FALSE WHERE id = $1', [user.id]);
+    await client.query(
+      `INSERT INTO order_status_history (order_id, actor_user_id, from_status, to_status, note)
+       VALUES ($1, $2, $3, 'rider_assigned', 'Accepted from live rider broadcast')`,
+      [order.id, user.id, order.status]
+    );
+    const after = { ...orderSnapshot(order), riderEmail: user.email, status: 'rider_assigned' };
+    await audit(client, user, action, 'order', order.id, orderSnapshot(order), after,
+      { payout: Number(accepted.rows[0].payout || 0), radiusKm: accepted.rows[0].assignment_radius_km },
+      requestId);
+    return { message: 'Order assigned to you. Navigate to the pickup location.' };
+  }
+
+  if (action === 'reject-rider-order') {
+    requireRole(user, ['rider']);
+    const order = await getOrderForUpdate(client, body.orderId);
+    if (order.status !== 'ready_for_pickup' || order.rider_user_id) {
+      throw httpError(409, 'This request is no longer available.');
+    }
+    await client.query(
+      `UPDATE orders SET rejected_rider_ids = array_append(rejected_rider_ids, $2)
+       WHERE id = $1 AND NOT ($2 = ANY(rejected_rider_ids))`,
+      [order.id, user.id]
+    );
+    await audit(client, user, action, 'order', order.id, orderSnapshot(order), orderSnapshot(order),
+      { rejectedBy: user.email }, requestId);
+    return { message: 'Request rejected. It remains available to other riders.' };
   }
 
   if (action === 'update-stock' || action === 'update-price' || action === 'add-stock') {
@@ -948,23 +1230,6 @@ async function mutate(client, user, action, body, requestId) {
     return { message: 'Inventory updated.' };
   }
 
-  if (action === 'assign-rider') {
-    requireRole(user, ['admin']);
-    const order = await getOrderForUpdate(client, body.orderId);
-    if (order.status !== 'ready_for_pickup') throw httpError(409, 'Only ready orders can be assigned.');
-    const rider = await client.query(
-      `SELECT id, email, name FROM users WHERE email = $1 AND role = 'rider' AND status = 'approved'`,
-      [String(body.riderEmail || '').trim().toLowerCase()]
-    );
-    if (!rider.rows[0]) throw httpError(400, 'Choose an approved rider.');
-    const before = orderSnapshot(order);
-    await client.query('UPDATE orders SET rider_email = $2, rider_user_id = $3 WHERE id = $1', [order.id, rider.rows[0].email, rider.rows[0].id]);
-    await setOrderStatus(client, order, user, 'rider_assigned', 'Rider assigned');
-    const after = { ...before, riderEmail: rider.rows[0].email, status: 'rider_assigned' };
-    await audit(client, user, action, 'order', order.id, before, after, { riderName: rider.rows[0].name }, requestId);
-    return { message: 'Rider assigned.' };
-  }
-
   if (action === 'accept-order' || action === 'reject-order' || action === 'start-preparing' || action === 'mark-ready'
     || action === 'cancel-order' || action === 'confirm-pickup' || action === 'start-delivery' || action === 'complete-delivery') {
     const order = await getOrderForUpdate(client, body.orderId);
@@ -1010,6 +1275,25 @@ async function mutate(client, user, action, body, requestId) {
       }
       const nextStatus = expected[1];
       await setOrderStatus(client, order, user, nextStatus);
+      if (action === 'mark-ready') {
+        const itemQuantity = Object.values(items).reduce((sum, quantity) => sum + Number(quantity), 0);
+        const updatedOrder = {
+          ...order,
+          heavy_order: itemQuantity >= 5,
+          assignment_attempt: 0,
+          assignment_radius_km: 5,
+          rejected_rider_ids: [],
+          incentive: 0
+        };
+        await client.query(
+          `UPDATE orders SET heavy_order = $2, assignment_attempt = 0,
+             assignment_radius_km = 5, rejected_rider_ids = '{}',
+             incentive = 0, assignment_status = 'broadcasting'
+           WHERE id = $1`,
+          [order.id, updatedOrder.heavy_order]
+        );
+        await broadcastOrder(client, updatedOrder);
+      }
       await audit(client, user, action, 'order', order.id, before, { ...before, status: nextStatus }, {}, requestId);
       return { message: 'Order status updated.' };
     }
@@ -1086,6 +1370,23 @@ function publicOrder(row, user) {
     hist: Array.isArray(row.history) ? row.history : [],
     tried: row.tried_stores || [],
     comm: Number(row.commission || 0),
+    pickupLat: row.pickup_lat == null ? null : Number(row.pickup_lat),
+    pickupLng: row.pickup_lng == null ? null : Number(row.pickup_lng),
+    deliveryLat: row.delivery_lat == null ? null : Number(row.delivery_lat),
+    deliveryLng: row.delivery_lng == null ? null : Number(row.delivery_lng),
+    distanceKm: row.delivery_distance_km == null ? null : Number(row.delivery_distance_km),
+    etaMinutes: row.estimated_minutes == null ? null : Number(row.estimated_minutes),
+    payout: row.payout == null ? null : Number(row.payout),
+    incentive: Number(row.incentive || 0),
+    heavy: Boolean(row.heavy_order),
+    searchRadiusKm: Number(row.assignment_radius_km || 0),
+    broadcastAt: row.assignment_broadcast_at ? new Date(row.assignment_broadcast_at).toISOString() : null,
+    assignmentDeadline: row.assignment_deadline ? new Date(row.assignment_deadline).toISOString() : null,
+    assignmentAttempt: Number(row.assignment_attempt || 0),
+    assignmentStatus: row.assignment_status || null,
+    rejectedByMe: Array.isArray(row.rejected_rider_ids)
+      ? row.rejected_rider_ids.map(Number).includes(Number(user?.id))
+      : false,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null
   };
   if (user && user.role === 'customer' && Number(row.customer_user_id) === user.id) order.cust = row.customer_email;
@@ -1135,7 +1436,8 @@ async function loadState(user) {
       filter = 'WHERE store_id = $1';
       params = [user.storeId];
     } else if (user.role === 'rider') {
-      filter = 'WHERE rider_user_id = $1 OR rider_email = $2';
+      filter = `WHERE rider_user_id = $1 OR rider_email = $2
+        OR (status = 'ready_for_pickup' AND assignment_status = 'broadcasting')`;
       params = [user.id, user.email];
     }
     const orderRows = await pool.query(`SELECT * FROM orders ${filter} ORDER BY created_at DESC LIMIT 500`, params);
@@ -1247,6 +1549,12 @@ initializeDatabase()
       console.log(`URBAN app: http://localhost:${port}`);
       console.log('Database: Neon connected');
     });
+    setInterval(() => {
+      advanceAssignmentSearch().catch(error => console.error('Rider reassignment failed:', error.message));
+    }, 1000).unref();
+    setInterval(() => {
+      refreshWaitingPayouts().catch(error => console.error('Rider payout refresh failed:', error.message));
+    }, 60_000).unref();
   })
   .catch(error => {
     console.error('Database initialization failed:', error.message);

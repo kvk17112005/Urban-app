@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyACSY4YagZV-f8GD9rlNAaqwKsZmsOPcas',
@@ -18,4 +19,14 @@ const googleProvider = new GoogleAuthProvider();
 export async function signInWithGoogle() {
   const result = await signInWithPopup(auth, googleProvider);
   return result.user.getIdToken();
+}
+
+export async function enablePushNotifications() {
+  if (!(await isSupported())) throw new Error('Push notifications are not supported in this browser.');
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') throw new Error('Notification permission is required.');
+  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
+  if (!vapidKey) throw new Error('Firebase VAPID key is not configured.');
+  return getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: registration });
 }

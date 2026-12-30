@@ -15,6 +15,8 @@
   --bg:#161614; --card:#201f1c; --fg:#f0efe9; --muted:#a3a198; --line:#38362f; --accent:#ff8a4c; --accent-fg:#1a1100; --ok:#51cf66; --warn:#e0b341; --bad:#ff6b6b; --soft:#2d2219; --scrim:rgba(0,0,0,.65); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:0 56px}
+.rider-request-popup{position:fixed;inset:0;z-index:1000;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.rider-request-card{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.35)}
 .wrap{max-width:1040px;margin:0 auto}
 header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding-block:10px;border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
@@ -100,7 +102,7 @@ const ME={lat:14.91,lng:78.01,label:'Tadipatri'}, RADIUS=5, COMM=10;
 const W={av:.40,di:.25,pr:.20,re:.15};
 const STEPS=[['store_pending','Waiting for store'],['accepted','Store accepted'],['preparing','Preparing'],['ready_for_pickup','Ready for pickup'],['rider_assigned','Rider assigned'],['picked_up','Picked up'],['out_for_delivery','Out for delivery'],['delivered','Delivered']];
 const hav=(a,b,c,d)=>{const r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*6371.0088*Math.asin(Math.sqrt(h))};
-const rs=n=>'â‚¹'+Number(n).toLocaleString('en-IN');
+const rs=n=>'₹'+Number(n).toLocaleString('en-IN');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S, UI={view:'shop',cat:'All',q:'',pick:{},drawer:false,modal:false,mode:'login',su:'customer',err:'',profileMenu:false,accountView:'',demoOtpSent:false,demoOtpPhone:''};
 let CART={}, USER=null, stateSnapshot='', renderedSnapshot='';
@@ -254,10 +256,17 @@ const A={
   prep:id=>mutate('start-preparing',{orderId:id}),
   ready:id=>mutate('mark-ready',{orderId:id}),
   cancel:id=>mutate('cancel-order',{orderId:id}),
-  assign:id=>{const riderEmail=val('rd-'+id);if(!riderEmail){say('Choose a rider first.');return}return mutate('assign-rider',{orderId:id,riderEmail})},
   pickup:id=>mutate('confirm-pickup',{orderId:id,code:val('otp-'+id)}),
   start:id=>mutate('start-delivery',{orderId:id}),
   deliver:id=>mutate('complete-delivery',{orderId:id,code:val('otp-'+id)}),
+  acceptRider:async id=>{try{return await mutate('accept-rider-order',{orderId:id})}catch(error){say(error.message.includes('already')?'Order Already Assigned':error.message);throw error}},
+  rejectRider:id=>mutate('reject-rider-order',{orderId:id}),
+  async enablePush(){
+    if(typeof window.urbanEnablePushNotifications!== 'function')throw new Error('Push notifications are unavailable.');
+    const fcmToken=await window.urbanEnablePushNotifications();
+    await authRequest('/api/actions/rider-presence',{lat:ME.lat,lng:ME.lng,fcmToken});
+    say('Push notifications enabled.');
+  },
   approve:id=>mutate('approve-store',{storeId:id}),
   suspend:id=>mutate('suspend-store',{storeId:id}),
   open:id=>mutate('toggle-store',{storeId:id}),
@@ -279,7 +288,7 @@ function stepper(o){
   return `<ol class="steps">${STEPS.map((x,i)=>`<li class="${o.status==='delivered'||i<idx?'done':i===idx?'now':''}">${x[1]}</li>`).join('')}</ol>`;
 }
 const orderLines=o=>Object.entries(o.items).map(([v,q])=>`${q} Ã— ${esc(vname(v))}`).join(', ');
-const panelHead=(title,u)=>`<header><div class="wrap bar"><span class="logo">URBAN</span><span class="pill">${title}</span><span class="pill ok">Live sync Â· 4 sec</span><span class="sp"></span><span class="muted">${esc(u.name)}</span><button data-a="logout">Log out</button></div></header>`;
+const panelHead=(title,u)=>`<header><div class="wrap bar"><span class="logo">URBAN</span><span class="pill">${title}</span><span class="pill ok">Live sync · 4 sec</span><span class="sp"></span><span class="muted">${esc(u.name)}</span><button data-a="logout">Log out</button></div></header>`;
 
 /* ---- customer storefront ---- */
 function visibleProducts(){
@@ -318,7 +327,7 @@ function customerProfileMenu(u){
 function shop(u){
   const n=Object.values(cartItems()).reduce((a,b)=>a+b,0);
   const cats=[["All",'shirt'],["Men's Fashion",'shirt'],['Groceries','rice']];
-  return `<header><div class="wrap bar"><span class="logo">URBAN</span><span class="pill ok">Live sync Â· 4 sec</span>
+  return `<header><div class="wrap bar"><span class="logo">URBAN</span><span class="pill ok">Live sync · 4 sec</span>
     <span class="muted" style="line-height:1.2"><b style="color:var(--fg)">Delivery in 15â€“25 min</b><br>ðŸ“ ${ME.label}</span>
     <div class="search"><input id="q" type="search" placeholder="Search for shirts, rice, oilâ€¦" value="${esc(UI.q)}" aria-label="Search products"></div>
     <span class="sp"></span>
@@ -407,12 +416,40 @@ function storePanel(u){
 function riderPanel(u){
   if(u.status!=='approved')return panelHead('Rider',u)+`<main class="wrap"><div class="panel"><b>Waiting for approval.</b><p class="muted" style="margin:4px 0 0">An URBAN admin will approve your account. You can take deliveries after that.</p></div></main>`;
   const mine=S.orders.filter(o=>o.rider===u.email&&!['delivered','cancelled'].includes(o.status)),done=S.orders.filter(o=>o.rider===u.email&&o.status==='delivered');
-  return panelHead('Rider',u)+`<main class="wrap"><h2 style="margin-top:18px">My deliveries <span class="pill ok">online</span></h2>
-  ${mine.length?mine.map(o=>{const s=store(o.store);return `<div class="panel"><div class="row between"><b>#${o.id} Â· ${o.status.replaceAll('_',' ')}</b><span class="pill">Collect ${rs(o.total)} cash</span></div>
-  ${o.status==='rider_assigned'?`<p><b>Pick up from:</b> ${esc(s.name)}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noreferrer">ðŸ§­ Navigate to store (Google Maps)</a></p>
+  const requests=S.orders.filter(o=>o.status==='ready_for_pickup'&&!o.rider&&!o.rejectedByMe
+    &&o.pickupLat!=null&&o.pickupLng!=null&&hav(u.lat,u.lng,o.pickupLat,o.pickupLng)<=o.searchRadiusKm);
+  const request=requests[0];
+  const popup=request?`<div class="rider-request-popup" role="dialog" aria-modal="true" aria-label="New delivery request">
+    <div class="rider-request-card">
+      <div class="row between"><span class="pill ok">New delivery request</span><b data-countdown="${request.id}">${request.assignmentDeadline?Math.max(0,Math.ceil((new Date(request.assignmentDeadline)-Date.now())/1000)):15}s</b></div>
+      <h1 style="margin:18px 0 4px">Earn ${rs(request.payout||25)}</h1>
+      <p class="muted">Accept before the countdown expires</p>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin:18px 0">
+        <div class="panel"><span class="muted">Pickup</span><br><b>${esc(store(request.store).name)}</b><br><span>${request.distanceKm?.toFixed(1)||'—'} km away</span></div>
+        <div class="panel"><span class="muted">Drop</span><br><b>Customer, ${ME.label}</b><br><span>${request.distanceKm?.toFixed(1)||'—'} km delivery</span></div>
+      </div>
+      <p><b>Estimated delivery time:</b> ${request.etaMinutes||'—'} minutes</p>
+      ${request.incentive?`<p><b>Automatic incentive:</b> ${rs(request.incentive)}</p>`:''}
+      <div class="row" style="margin-top:20px"><button class="pri" data-a="acceptRider" data-x="${request.id}" style="flex:1">Accept</button><button data-a="rejectRider" data-x="${request.id}" style="flex:1">Reject</button></div>
+    </div>
+  </div>`:'';
+  return panelHead('Rider',u)+popup+`<main class="wrap"><h2 style="margin-top:18px">My deliveries <span class="pill ok">online</span></h2>
+  <div class="panel row between"><span><b>Live GPS & push dispatch</b><br><span class="muted">Location updates every 4 seconds while this panel is open.</span></span><button data-a="enablePush">Enable push notifications</button></div>
+  <h2>Live delivery requests <span class="pill warn">${requests.length} available</span></h2>
+  ${requests.length?requests.map(o=>{const s=store(o.store),deadline=o.assignmentDeadline?Math.max(0,Math.ceil((new Date(o.assignmentDeadline)-Date.now())/1000)):0;return `<div class="panel" style="border-color:var(--accent)">
+    <div class="row between"><b>New request #${o.id}</b><span class="pill ok">${o.searchRadiusKm||2} km search</span></div>
+    <p><b>Pickup:</b> ${esc(s.name)}<br><b>Delivery:</b> Tadipatri, Andhra Pradesh<br>
+    <b>Distance:</b> ${o.distanceKm?.toFixed(1)||'—'} km · <b>Estimated delivery:</b> ${o.etaMinutes||'—'} min</p>
+    <div class="row between"><span><span class="muted">Total earnings</span><br><b style="font-size:1.35rem">${rs(o.payout||25)}</b>${o.incentive?` <span class="pill ok">+${rs(o.incentive)} incentive</span>`:''}</span>
+      <span class="muted">Broadcast closes in ${deadline}s</span></div>
+    ${o.heavy?'<p class="pill warn">Heavy order charge included</p>':''}
+    <div class="row" style="margin-top:12px"><button class="pri" data-a="acceptRider" data-x="${o.id}">Accept request</button><button data-a="rejectRider" data-x="${o.id}">Reject</button></div>
+  </div>`}).join(''):'<p class="muted">No live requests right now. New requests appear automatically.</p>'}
+  ${mine.length?mine.map(o=>{const s=store(o.store);return `<div class="panel"><div class="row between"><b>#${o.id} Â· ${o.status.replaceAll('_',' ')}</b><span class="pill">Earnings ${rs(o.payout||25)}</span></div>
+  ${o.status==='rider_assigned'?`<div class="panel" style="margin:10px 0"><b>Pickup route</b><p class="muted" style="margin:4px 0">${esc(s.name)} · ${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</p><a class="pri" href="https://www.google.com/maps/dir/?api=1&origin=${ME.lat},${ME.lng}&destination=${s.lat},${s.lng}&travelmode=driving" target="_blank" rel="noreferrer">Open pickup route in Google Maps</a></div>
     <div class="row"><input id="otp-${o.id}" inputmode="numeric" maxlength="4" placeholder="Store pickup code" aria-label="Pickup code"><button class="pri" data-a="pickup" data-x="${o.id}">Confirm pickup</button></div>`:''}
   ${o.status==='picked_up'?`<button class="pri" data-a="start" data-x="${o.id}">Start delivery</button>`:''}
-  ${o.status==='out_for_delivery'?`<p><b>Deliver to:</b> Customer, ${ME.label}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${ME.lat},${ME.lng}" target="_blank" rel="noreferrer">ðŸ§­ Navigate to customer</a></p>
+  ${o.status==='out_for_delivery'?`<div class="panel" style="margin:10px 0"><b>Customer delivery route</b><p class="muted" style="margin:4px 0">Customer, ${ME.label} · ${ME.lat}, ${ME.lng}</p><a class="pri" href="https://www.google.com/maps/dir/?api=1&origin=${s.lat},${s.lng}&destination=${ME.lat},${ME.lng}&travelmode=driving" target="_blank" rel="noreferrer">Open delivery route in Google Maps</a></div>
     <div class="row"><input id="otp-${o.id}" inputmode="numeric" maxlength="4" placeholder="Customer delivery code" aria-label="Delivery code"><button class="pri" data-a="deliver" data-x="${o.id}">Complete delivery</button></div>`:''}</div>`}).join(''):'<p class="muted">No deliveries assigned right now.</p>'}
   <h2>Completed</h2><p class="muted">${done.length?done.map(o=>'#'+o.id).join(', '):'None yet.'}</p></main>`;
 }
@@ -426,7 +463,7 @@ function adminPanel(u){
     <span class="row"><span class="pill ${s.status==='approved'?'ok':'warn'}">${s.status}</span>${s.status!=='approved'?(ownedStores.has(s.id)?`<button class="pri" data-a="approve" data-x="${s.id}">Approve</button>`:'<span class="muted">Waiting for owner signup</span>'):`<button data-a="suspend" data-x="${s.id}">Suspend</button>`}</span></div>`).join('')}
   <h2 style="margin-top:22px">Riders</h2>${riders.map(r=>`<div class="panel row between"><span><b>${esc(r.name)}</b> <span class="muted">${esc(r.vehicle)}</span></span><span class="row"><span class="pill ${r.status==='approved'?'ok':'warn'}">${r.status}</span>${r.status!=='approved'?`<button class="pri" data-a="approverider" data-x="${esc(r.email)}">Approve</button>`:''}</span></div>`).join('')||'<p class="muted">No riders yet.</p>'}
   <h2 style="margin-top:22px">Orders</h2>${S.orders.length?S.orders.map(o=>`<div class="panel"><div class="row between"><span><b>#${o.id}</b> ${esc(store(o.store).name)} Â· ${orderLines(o)} Â· ${rs(o.total)}</span><span class="pill">${o.status.replaceAll('_',' ')}</span></div>
-    ${o.status==='ready_for_pickup'?`<div class="row" style="margin-top:8px"><select id="rd-${o.id}" aria-label="Rider"><option value="">Choose riderâ€¦</option>${ok.map(r=>`<option value="${esc(r.email)}">${esc(r.name)}</option>`).join('')}</select><button class="pri" data-a="assign" data-x="${o.id}">Assign rider</button></div>`:''}${o.rider?`<div class="muted">Rider: ${esc(S.users.find(x=>x.email===o.rider)?.name||'')}</div>`:''}</div>`).join(''):'<p class="muted">No orders yet.</p>'}
+    ${o.rider?`<div class="muted">Rider: ${esc(S.users.find(x=>x.email===o.rider)?.name||'')} · Automatically assigned</div>`:''}</div>`).join(''):'<p class="muted">No orders yet.</p>'}
   <h2 style="margin-top:22px">Recent activity</h2>
   ${S.audit&&S.audit.length?S.audit.map(e=>`<div class="panel"><div class="row between"><b>${esc(e.actor_name||e.actor_email||'System')} Â· ${esc(e.action)}</b><span class="muted">${new Date(e.created_at).toLocaleString()}</span></div>
     <p class="muted">${esc(e.entity_type)} #${esc(e.entity_id)} Â· ${esc(e.actor_role||'system')}</p>
@@ -475,6 +512,15 @@ async function refreshState(shouldRender=true){
   S=result.state;
   if(result.user&&result.user.role==='customer'){CART=S.cart||{};ses('cart',CART)}
   if(USER&&!S.users.some(u=>u.email===USER))S.users.unshift(result.user);
+  if(result.user&&result.user.role==='rider'&&navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(
+      position=>authRequest('/api/actions/rider-presence',{
+        lat:position.coords.latitude,lng:position.coords.longitude
+      }).catch(()=>{}),
+      ()=>{},
+      {enableHighAccuracy:true,maximumAge:15000,timeout:8000}
+    );
+  }
   if(previousUser&&!USER){UI.modal=true;UI.view='shop'}
   stateSnapshot=JSON.stringify(S);
   if(shouldRender)render();
@@ -500,6 +546,13 @@ setInterval(async()=>{
     if(!syncWarning){say('Live sync paused: '+error.message);syncWarning=true}
   }
 },4000);
+setInterval(()=>{
+  document.querySelectorAll('[data-countdown]').forEach(element=>{
+    const order=ord(element.dataset.countdown);
+    const deadline=order?.assignmentDeadline?new Date(order.assignmentDeadline).getTime():Date.now();
+    element.textContent=`${Math.max(0,Math.ceil((deadline-Date.now())/1000))}s`;
+  });
+},250);
 </script>
 
 </body></html>

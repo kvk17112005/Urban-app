@@ -1,8 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import legacyHtml from '../urban-spring/src/main/resources/legacy-index.html?raw';
-import { signInWithGoogle } from './firebase.js';
+import { enablePushNotifications, signInWithGoogle } from './firebase.js';
 
 window.urbanSignInWithGoogle = signInWithGoogle;
+window.urbanEnablePushNotifications = enablePushNotifications;
+window.urbanGoogleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
 const DEMO_ACCOUNTS = [
   ['Customer', 'customer@urban.app', 'Customer@2026'],
@@ -36,6 +38,17 @@ export default function App() {
       new Function(script)();
     }
   }, [legacy]);
+
+  useEffect(() => {
+    if (!window.urbanGoogleMapsApiKey || document.getElementById('urban-google-maps')) return;
+    const script = document.createElement('script');
+    script.id = 'urban-google-maps';
+    script.async = true;
+    script.defer = true;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(window.urbanGoogleMapsApiKey)}&libraries=places&callback=urbanGoogleMapsReady`;
+    window.urbanGoogleMapsReady = () => window.dispatchEvent(new Event('urban-google-maps-ready'));
+    document.head.appendChild(script);
+  }, []);
 
   useEffect(() => {
     const credentialStyle = document.createElement('style');
