@@ -1,7 +1,5 @@
 package com.urban;
 
-import java.time.OffsetDateTime;
-
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;

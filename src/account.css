@@ -1,0 +1,137 @@
+.profile-area .profile-trigger, .account-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--peach);
+  color: var(--fg);
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+.profile-area .profile-trigger { padding: 0; font-size: 13px; }
+.profile-trigger[aria-expanded=true] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+.profile-area .profile-menu {
+  top: calc(100% + 12px);
+  width: min(260px, calc(100vw - 120px));
+  border-radius: 18px;
+  box-shadow: 0 18px 48px #0002;
+  padding: 8px;
+}
+.profile-menu .profile-summary { padding: 12px; white-space: normal; text-align: left; }
+.profile-menu button[role=menuitem] { display: flex; gap: 12px; align-items: center; padding-inline: 12px; font-size: 14px; }
+.profile-menu button[role=menuitem]:is(:hover,:focus-visible) { background: var(--soft); outline-offset: -2px; }
+.profile-menu .icon { width: 18px; }
+.profile-menu [data-a=logout] { color: var(--muted); }
+.scrim .account-modal {
+  --pad: clamp(16px, 4vw, 26px);
+  width: min(492px, 100%);
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border-radius: 24px;
+  box-shadow: 0 24px 100px #0003;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  font-size: 14px;
+}
+.account-header {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 15px;
+  padding: var(--pad);
+  background: radial-gradient(circle at 90% 145%, transparent 68px, #ffffff24 69px 70px, transparent 71px 95px, #ffffff24 96px 97px, transparent 98px), var(--mint);
+}
+.account-header h2 { font-size: clamp(20px, 5vw, 26px); letter-spacing: -.045em; margin: 4px 0 0; line-height: 1.15; overflow-wrap: anywhere; }
+.account-avatar { width: 56px; height: 56px; font-size: 21px; background: var(--accent); color: var(--accent-fg); }
+.account-header .icon-button { width: 44px; height: 44px; background: var(--card); border-radius: 50%; }
+.account-tabs, .theme-options, .account-shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.account-tabs { margin: 20px var(--pad) 0; border-radius: 14px; background: var(--soft); padding: 4px; gap: 2px; }
+.account-tabs button { background: transparent; border: none; font-size: 13px; font-weight: 600; color: var(--muted); padding-inline: 0; }
+.account-tabs button[aria-pressed=true] { background: var(--card); color: var(--fg); box-shadow: 0 2px 6px #0001; }
+.account-content { overflow: auto; overscroll-behavior: contain; padding: var(--pad); }
+.account-shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.account-shortcuts button, .account-area, .account-link { display: flex; gap: 10px; align-items: center; padding: 16px 12px; text-align: left; font-size: 13px; font-weight: 650; }
+.account-shortcuts button { border: none; background: var(--peach); }
+.account-shortcuts button + button { background: var(--lavender); }
+.account-shortcuts .icon:last-child, .account-link .icon { width: 16px; margin-left: auto; }
+.account-content small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; }
+.account-info { margin: 12px 0 16px; }
+.account-info div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.account-info dt, .account-note, .account-faq p { color: color-mix(in srgb,var(--muted) 75%,var(--fg)); }
+.account-info dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.account-area { background: var(--bg); border-radius: 14px; }
+.account-area .icon { color: var(--ok); }
+.appearance { padding: 0; border: none; margin: 0; min-width: 0; }
+.appearance legend, .account-content h3 { margin: 0 0 15px; padding: 0; font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
+.theme-options label { position: relative; border: 2px solid var(--line); padding: 5px; border-radius: 14px; text-align: center; cursor: pointer; font-size: 13px; }
+.theme-options input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.theme-options label:has(:checked) { border-color: var(--accent); }
+.theme-options label:has(:focus-visible) { outline: 2px solid var(--fg); outline-offset: 3px; }
+.theme-options strong { display: block; padding: 10px 0 6px; }
+.theme-sample { display: grid; place-items: center; height: 72px; border-radius: 9px; background: #f3eee4; color: #262721; }
+.sample-dark { background: #232722; color: #ff9b71; }
+.sample-system { background: linear-gradient(120deg,#f3eee4 50%,#232722 50%); color: #f27341; }
+.theme-sample .icon { width: 27px; height: 27px; }
+.account-note, .account-faq p { margin: 15px 0 0; font-size: 13px; line-height: 1.6; }
+.account-faq details { border-bottom: 1px solid var(--line); }
+.account-faq summary { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 48px; cursor: pointer; font-weight: 600; }
+.account-faq summary::after { content: '+'; color: var(--accent); font-size: 20px; }
+.account-faq details[open] summary::after { content: '−'; }
+.account-faq p { margin: 0 0 14px; }
+.account-content .account-link { width: 100%; margin-top: 20px; background: var(--soft); border: 0; }
+@media (prefers-reduced-motion:no-preference) {
+  .account-header .icon, .account-content .icon, .theme-options label { transition: transform .24s ease, border-color .2s; }
+  .account-faq details[open] p { animation: arrive .22s ease-out; }
+  @media (hover:hover) {
+    .account-header button:hover .icon { transform: rotate(90deg); }
+    .account-content button:hover .icon:last-child { transform: translateX(3px); }
+    .theme-options label:hover { transform: translateY(-3px); }
+    .theme-options label:hover .icon { transform: scale(1.12) rotate(-10deg); }
+  }
+}
+@media (max-width: 480px) {
+  .scrim .account-modal { max-height: calc(100dvh - 24px); border-radius: 20px; }
+  .account-avatar { width: 44px; height: 44px; font-size: 17px; }
+  .account-header { gap: 10px; }
+  .account-shortcuts button { gap: 7px; padding: 14px 10px; }
+  .account-shortcuts .icon:last-child { display: none; }
+}
+@media (max-height: 480px) {
+  .scrim .account-modal { overflow: auto; }
+  .account-content { overflow: visible; }
+}
+body:has(#logout-dialog[open]) { overflow: hidden; }
+#logout-dialog {
+  width: min(400px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 24px 80px #0003;
+}
+#logout-dialog::backdrop { background: #151b1780; backdrop-filter: blur(6px); }
+.logout-content { padding: clamp(20px, 5vw, 30px); text-align: center; }
+.logout-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto;
+  background: var(--peach);
+  color: var(--accent);
+  border-radius: 18px;
+}
+.logout-icon .icon { width: 26px; height: 26px; }
+.logout-content h2 { margin: 16px 0 8px; font-size: 24px; letter-spacing: -.04em; }
+.logout-content p { margin: 0; font-size: 14px; line-height: 1.55; color: color-mix(in srgb,var(--muted) 75%,var(--fg)); }
+.logout-content [role=alert] { margin-top: 12px; color: var(--fg); background: var(--peach); padding: 10px; border-radius: 10px; }
+.logout-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+.logout-actions button { padding: 12px 6px; font-size: 14px; font-weight: 600; }
+.logout-actions button:disabled { opacity: .65; cursor: wait; }
+@media (prefers-reduced-motion:no-preference) {
+  #logout-dialog[open] { animation: arrive .22s ease-out; }
+}

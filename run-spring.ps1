@@ -1,11 +1,13 @@
-Get-Content "$PSScriptRoot\.env" | Where-Object { $_ -match '=' -and $_ -notmatch '^#' } | ForEach-Object {
-  $name, $value = $_ -split '=', 2
-  [Environment]::SetEnvironmentVariable($name.Trim(), $value.Trim(), 'Process')
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/scripts/load-env.ps1"
+Push-Location "$PSScriptRoot/urban-spring"
+try {
+    if (Get-Command mvn.cmd -ErrorAction SilentlyContinue) {
+        & mvn.cmd spring-boot:run
+    } else {
+        & ./mvnw.cmd spring-boot:run
+    }
+    exit $LASTEXITCODE
+} finally {
+    Pop-Location
 }
-if ($env:DATABASE_URL -match '^postgresql://([^:]+):([^@]+)@([^/]+)/([^?]+)\?(.+)$') {
-  $env:SPRING_DATASOURCE_USERNAME = $Matches[1]
-  $env:SPRING_DATASOURCE_PASSWORD = $Matches[2]
-  $env:SPRING_DATASOURCE_URL = "jdbc:postgresql://$($Matches[3])/$($Matches[4])?$($Matches[5])"
-}
-Set-Location "$PSScriptRoot\urban-spring"
-& "$PSScriptRoot\urban-spring\mvnw.cmd" spring-boot:run

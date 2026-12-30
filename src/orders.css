@@ -1,0 +1,171 @@
+.order-page {
+  --inset: clamp(18px, 3vw, 32px);
+  width: min(100%, 1000px);
+  margin: 12px auto 72px;
+  font-size: 14px;
+}
+.order-heading, .order-top, .order-body, .order-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.order-heading h1 { margin: 6px 0 0; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.055em; line-height: 1.1; }
+.order-heading button, .order-shop, .order-tabs, .order-tabs button, .order-status, .order-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.order-heading button { font-weight: 600; font-size: 13px; padding-inline: 16px; }
+.order-heading button .icon { width: 17px; transform: rotate(180deg); }
+.order-tabs { margin: 22px 0; gap: 20px; border-bottom: 1px solid var(--line); }
+.order-tabs button {
+  position: relative;
+  padding: 0 4px 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  border-radius: 0;
+  font-weight: 600;
+  color: var(--muted);
+}
+.order-tabs button:hover, .order-tabs [aria-pressed=true] { color: var(--fg); }
+.order-tabs i { position: absolute; inset: auto 0 -3px; height: 3px; background: var(--accent); border-radius: 4px; transform-origin: left; }
+.order-tabs span { background: var(--soft); padding: 3px 7px; border-radius: 12px; font-size: 11px; }
+.order-tabs [aria-pressed=true] span { background: var(--fg); color: var(--bg); }
+.order-card, .order-empty {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  margin: 0 0 22px;
+  overflow: hidden;
+}
+.order-top { padding: 24px var(--inset); }
+.order-active { background: linear-gradient(115deg, color-mix(in srgb, var(--peach) 48%, transparent), transparent 48%) var(--card); }
+.order-active .order-symbol { background: var(--accent); color: var(--accent-fg); }
+.order-status { gap: 15px; }
+.order-symbol {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 16px;
+  background: var(--peach);
+  color: var(--accent);
+}
+.order-symbol .icon { width: 25px; height: 25px; }
+.order-delivered .order-symbol { background: var(--mint); color: var(--ok); }
+.order-cancelled .order-symbol { background: var(--soft); color: var(--muted); }
+.order-card h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.15; margin: 0; }
+.order-meta, .order-card small, .order-reason { display: block; font-size: 13px; margin-top: 5px; color: var(--muted); line-height: 1.45; }
+.order-reason { margin: 0 var(--inset) 18px; }
+.order-total { text-align: right; flex: none; }
+.order-total strong { font-size: 24px; letter-spacing: -.045em; }
+.order-track {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0 var(--inset) 24px;
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 22px 0 18px;
+}
+.order-track li { position: relative; text-align: center; font-size: 13px; color: color-mix(in srgb,var(--muted) 78%,var(--fg)); }
+.order-track li:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 3px;
+  top: 18px;
+  right: 50%;
+  background: var(--line);
+}
+.order-track span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 10px;
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+.order-track .current, .order-track .past { color: var(--fg); font-weight: 650; }
+.order-track li:is(.current,.past)::before, .order-track :is(.current,.past) span { background: var(--accent); border-color: var(--accent); }
+.order-track .past .icon { width: 15px; height: 15px; color: var(--accent-fg); stroke-width: 3; }
+.order-track span .icon { width: 18px; height: 18px; }
+.order-track .current span { color: var(--accent-fg); border: 3px solid var(--bg); box-shadow: 0 0 0 2px var(--accent); }
+.order-track .current span::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--accent); }
+.order-body { border-top: 1px solid var(--line); padding: 22px var(--inset); }
+.order-products { min-width: 0; display: grid; gap: 14px; overflow-wrap: anywhere; }
+.order-shop { font-size: 13px; font-weight: 600; gap: 7px; }
+.order-shop .icon { width: 17px; height: 17px; color: var(--muted); }
+.order-item { gap: 14px; font-size: 15px; }
+.order-art { display: grid; place-items: center; width: 68px; height: 64px; flex: none; background: var(--soft); border-radius: 14px; }
+.order-art svg { max-width: 100%; }
+.order-code { position: relative; }
+.order-code::before { content: ''; position: absolute; inset: 20% auto 20% 0; width: 3px; background: var(--ok); border-radius: 0 4px 4px 0; }
+.order-code { background: var(--mint); border-radius: 16px; padding: 18px; width: min(46%, 378px); flex: none; }
+.order-code small { color: var(--fg); opacity: .82; font-size: 12px; }
+.order-code b { border: 1px dashed var(--ok); background: var(--card); font-size: 22px; letter-spacing: .16em; padding: 10px 9px 10px 13px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.order-actions { padding: 0 var(--inset) 18px; text-align: right; }
+.order-actions button { font-size: 13px; color: var(--fg); }
+.order-actions button:hover { background: var(--peach); }
+.order-confirm:not([hidden]) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.order-confirm [data-a=cancel] { background: var(--peach); border-color: transparent; }
+.order-empty { margin-top: 26px; text-align: center; padding: 52px 20px; }
+.order-empty > .icon { width: 58px; height: 58px; padding: 13px; background: var(--peach); color: var(--accent); border-radius: 18px; }
+.order-empty p { color: var(--muted); margin-bottom: 24px; }
+@keyframes order-signal {
+  from { transform: scale(1); opacity: .55; }
+  75%, to { transform: scale(1.42); opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order-track .current span::after { animation: order-signal 2.6s ease-out infinite; }
+  .order-art svg, .order-heading .icon { transition: transform .3s ease; }
+  .order-card { transition: box-shadow .3s, border-color .3s; }
+  @media (hover: hover) {
+    .order-card:hover { border-color: color-mix(in srgb,var(--accent) 32%,var(--line)); box-shadow: 0 12px 30px #15170910; }
+    .order-item:hover .order-art svg { transform: rotate(-6deg) scale(1.09); }
+    .order-heading button:hover .icon { transform: translateX(-3px) rotate(180deg); }
+  }
+}
+@media (max-width: 740px) {
+  .order-body { flex-direction: column; align-items: stretch; }
+  .order-code { width: 100%; padding: 14px; gap: 12px; }
+  .order-actions button { width: 100%; }
+  .order-confirm strong { width: 100%; text-align: center; }
+  .order-confirm button { flex: 1; }
+  .order-tabs { justify-content: space-between; gap: 4px; font-size: 12px; }
+  .order-tabs button { padding-inline: 0; gap: 4px; }
+  .order-tabs span { padding: 2px 5px; }
+}
+@media (max-width: 540px) {
+  .store-header:has(+ main .order-page) .orders-button { display: none; }
+  .order-page { --inset: 14px; }
+  .order-heading { gap: 6px; flex-wrap: wrap; }
+  .order-heading button { font-size: 12px; padding: 6px 9px; gap: 5px; }
+  .order-heading h1 { font-size: 27px; }
+  .order-top { padding-block: 18px; align-items: flex-start; gap: 8px; }
+  .order-card h2 { font-size: 16px; }
+  .order-status { gap: 8px; }
+  .order-symbol { width: 32px; height: 32px; border-radius: 10px; }
+  .order-symbol .icon { width: 18px; }
+  .order-total strong { font-size: 18px; }
+  .order-meta, .order-total small { font-size: 11px; }
+  .order-track { margin: 0 8px 16px; }
+  .order-track li { font-size: 11px; }
+  .order-body { padding-block: 16px; }
+  .order-code b { font-size: 18px; }
+  .order-code small { font-size: 11px; }
+}
+@media (max-width: 380px) {
+  .order-tabs { display: grid; grid-template-columns: repeat(4,1fr); }
+  .order-tabs button { flex-direction: column-reverse; gap: 5px; font-size: 11px; }
+  .order-symbol { display: none; }
+  .order-track li { font-size: 10px; }
+}

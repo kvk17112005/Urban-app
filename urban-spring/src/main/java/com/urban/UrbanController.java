@@ -9,6 +9,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.util.*;
 
@@ -36,19 +37,41 @@ public class UrbanController {
     public ResponseEntity<?> signup(@RequestBody Map<String, Object> body, HttpSession session) {
         String name = clean(body.get("name"));
         String email = clean(body.get("email")).toLowerCase(Locale.ROOT);
-        String password = clean(body.get("password"));
+        String password = body.get("password") instanceof String value ? value : "";
         String role = clean(body.get("role"));
-        if (name.isEmpty() || email.isEmpty() || password.length() < 8 ||
-            !List.of("customer", "store", "rider").contains(role)) {
-            return error(HttpStatus.BAD_REQUEST, "Enter valid account details.");
+        if (name.length() < 2 || name.length() > 100) {
+            return error(HttpStatus.BAD_REQUEST, "Enter your name (2–100 characters).");
         }
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email=?", Integer.class, email) > 0) {
+        if (email.length() > 254 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            return error(HttpStatus.BAD_REQUEST, "Enter a valid email address.");
+        }
+        if (password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return error(HttpStatus.BAD_REQUEST, "Use at least 8 characters, up to 72 bytes, for your password.");
+        }
+        if (!List.of("customer", "store", "rider").contains(role)) {
+            return error(HttpStatus.BAD_REQUEST, "Choose a customer, store or rider account.");
+        }
+        String phone = "customer".equals(role) ? clean(body.get("phone")).replaceAll("[\\s()-]", "") : "";
+        String vehicle = "rider".equals(role) ? clean(body.get("vehicle")) : null;
+        String shopName = "store".equals(role) ? clean(body.get("shopName")) : "";
+        if (!phone.isEmpty() && !phone.matches("[6-9][0-9]{9}")) {
+            return error(HttpStatus.BAD_REQUEST, "Enter a 10-digit Indian mobile number, or leave this blank.");
+        }
+        if ("rider".equals(role) && (vehicle == null || vehicle.isEmpty() || vehicle.length() > 30)) {
+            return error(HttpStatus.BAD_REQUEST, "Enter your vehicle number (up to 30 characters).");
+        }
+        if ("store".equals(role) && (shopName.isEmpty() || shopName.length() > 150)) {
+            return error(HttpStatus.BAD_REQUEST, "Enter your shop name (up to 150 characters).");
+        }
+        Integer existingUsers = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email=?", Integer.class, email);
+        if (existingUsers == null) {
+            return error(HttpStatus.INTERNAL_SERVER_ERROR, "Could not check account availability.");
+        }
+        if (existingUsers > 0) {
             return error(HttpStatus.CONFLICT, "An account with this email already exists. Log in instead.");
         }
         String storeId = null;
         if ("store".equals(role)) {
-            String shopName = clean(body.get("shopName"));
-            if (shopName.isEmpty()) return error(HttpStatus.BAD_REQUEST, "Enter your shop name.");
             storeId = "S" + UUID.randomUUID();
             jdbc.update("""
                 INSERT INTO stores(id,name,lat,lng,prep_minutes,reliability,status,open)
@@ -56,14 +79,15 @@ public class UrbanController {
                 """, storeId, shopName, 14.914 + Math.random() * 0.01, 78.006 + Math.random() * 0.01);
         }
         String status = "rider".equals(role) ? "pending" : "active";
-        String phone = "customer".equals(role) ? clean(body.get("phone")) : null;
-        String vehicle = "rider".equals(role) ? clean(body.get("vehicle")) : null;
         jdbc.update("""
             INSERT INTO users(email,password_hash,name,role,status,store_id,vehicle,phone)
             VALUES(?,?,?,?,?,?,?,?)
             """, email, passwords.encode(password), name, role, status, storeId, vehicle,
             phone.isEmpty() ? null : phone);
         Long userId = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
+        if (userId == null) {
+            return error(HttpStatus.INTERNAL_SERVER_ERROR, "Could not load the created account.");
+        }
         session.setAttribute("userId", userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("user", userPublic(userId)));
     }
@@ -71,7 +95,10 @@ public class UrbanController {
     @PostMapping("/auth/login")
     public ResponseEntity<?> login(@RequestBody Map<String, Object> body, HttpSession session) {
         String email = clean(body.get("email")).toLowerCase(Locale.ROOT);
-        String password = clean(body.get("password"));
+        String password = body.get("password") instanceof String value ? value : "";
+        if (password.isEmpty() || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return error(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
+        }
         List<Map<String, Object>> rows = jdbc.queryForList(
             "SELECT id,password_hash FROM users WHERE email=?", email);
         if (rows.isEmpty()) return error(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
@@ -328,19 +355,18 @@ public class UrbanController {
         Map<String, Object> result = new LinkedHashMap<>();
         jdbc.query("SELECT store_id,variant_id,price,stock,reserved FROM inventory",
             (ResultSet rs) -> {
-                while (rs.next()) {
-                    Map<String, Object> item = new LinkedHashMap<>();
-                    item.put("price", rs.getBigDecimal("price").doubleValue());
-                    item.put("stock", rs.getInt("stock"));
-                    item.put("res", rs.getInt("reserved"));
-                    result.put(rs.getString("store_id") + "|" + rs.getString("variant_id"), item);
-                }
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("price", rs.getBigDecimal("price").doubleValue());
+                item.put("stock", rs.getInt("stock"));
+                item.put("res", rs.getInt("reserved"));
+                result.put(rs.getString("store_id") + "|" + rs.getString("variant_id"), item);
             });
         return result;
     }
 
     private List<Map<String, Object>> visibleOrders(Long userId, Map<String, Object> user) {
-        String role = user == null ? "" : String.valueOf(user.get("role"));
+        if (user == null) return List.of();
+        String role = String.valueOf(user.get("role"));
         List<Map<String, Object>> rows;
         if ("admin".equals(role)) {
             rows = jdbc.queryForList("SELECT * FROM orders ORDER BY id DESC");
@@ -362,6 +388,9 @@ public class UrbanController {
         Map<String, Object> order = new LinkedHashMap<>();
         order.put("id", ((Number) row.get("id")).longValue());
         order.put("customerEmail", row.get("customer_email"));
+        if (row.get("created_at") instanceof java.sql.Timestamp createdAt) {
+            order.put("createdAt", createdAt.toInstant().toString());
+        }
         order.put("store", row.get("store_id"));
         order.put("rider", row.get("rider_email"));
         order.put("status", row.get("status"));
@@ -441,7 +470,7 @@ public class UrbanController {
         Map<String, Integer> cart = new LinkedHashMap<>();
         jdbc.query("SELECT variant_id,quantity FROM shopping_cart_items WHERE user_id=?",
             (ResultSet rs) -> {
-                while (rs.next()) cart.put(rs.getString("variant_id"), rs.getInt("quantity"));
+                cart.put(rs.getString("variant_id"), rs.getInt("quantity"));
             }, userId);
         return cart;
     }
@@ -497,7 +526,6 @@ public class UrbanController {
         return items;
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, Integer> parseJson(Object value) {
         if (value == null) return Map.of();
         try {
@@ -540,7 +568,7 @@ public class UrbanController {
     }
 
     private ResponseEntity<?> error(HttpStatus status, String message) {
-        return ResponseEntity.status(status).body(Map.of("error", message));
+        return ResponseEntity.status(status.value()).body(Map.of("error", message));
     }
 
     private static class ApiException extends RuntimeException {

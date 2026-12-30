@@ -19,7 +19,7 @@ const { initializeApp: initializeFirebaseAdminApp, applicationDefault, cert } = 
 const { getAuth: getFirebaseAuth } = require('firebase-admin/auth');
 
 const port = Number(process.env.PORT || 3000);
-const demoFile = path.join(__dirname, 'URBAN Live Demo 1.html');
+const demoFile = path.join(__dirname, 'urban-spring/src/main/resources/legacy-index.html');
 const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 7;
 const RADIUS_KM = 5;
@@ -51,7 +51,7 @@ if (!process.env.DATABASE_URL) {
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
+  // pg honors sslmode in DATABASE_URL, including local connections without TLS.
 });
 
 function httpError(status, message) {
@@ -1245,7 +1245,7 @@ initializeDatabase()
   .then(() => {
     server.listen(port, '0.0.0.0', () => {
       console.log(`URBAN app: http://localhost:${port}`);
-      console.log('Database: Neon connected');
+      console.log('Database: PostgreSQL connected');
     });
   })
   .catch(error => {

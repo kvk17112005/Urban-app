@@ -4,6 +4,8 @@
 node_modules/
 dist/
 coverage/
+playwright-report/
+.local/
 *.log
 
 # Java build and runtime output

@@ -1,0 +1,77 @@
+body:has(.bag-panel) { overflow: hidden; }
+.drawer.bag-panel {
+  --gutter: clamp(16px, 5vw, 26px);
+  width: min(464px, 100%);
+  gap: 0;
+  padding: 0;
+  animation: none;
+  background: var(--bg);
+  overflow: hidden;
+  font-size: 14px;
+  box-shadow: -16px 0 60px #0002;
+}
+.bag-header, .bag-section, .bag-footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bag-header, .bag-footer {
+  flex: none;
+  background: var(--card);
+  padding: 18px var(--gutter);
+}
+.bag-header { padding-top: max(18px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+.bag-header h2 { margin: 4px 0 0; }
+.bag-header .icon-button { border-radius: 50%; background: var(--soft); width: 44px; height: 44px; }
+.bag-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 20px var(--gutter); }
+.bag-delivery, .bag-payment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  background: var(--mint);
+  border-radius: 16px;
+}
+.bag-delivery > .icon, .bag-payment > .icon { width: 20px; height: 20px; color: var(--ok); flex: none; }
+.bag-delivery > span { margin-left: auto; white-space: nowrap; font-weight: 600; font-size: 12px; }
+.bag-delivery span .icon { width: 15px; height: 15px; vertical-align: middle; }
+.bag-panel small, .bag-note, .bag-units { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 4px; }
+.bag-section { margin: 14px 0 6px; }
+.bag-section h3 { margin: 0; font-size: 16px; }
+.bag-section .link, .bag-line .bag-remove { min-height: 44px; font-size: 13px; font-weight: 600; }
+.bag-items { list-style: none; margin: 0; padding: 0 14px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+.bag-line {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 16px 0;
+}
+.bag-line + .bag-line { border-top: 1px solid var(--line); }
+.bag-art { display: grid; place-items: center; height: 64px; background: var(--soft); border-radius: 12px; }
+.bag-art svg { width: 100%; }
+.bag-description { overflow-wrap: anywhere; }
+.bag-price { justify-self: end; font-variant-numeric: tabular-nums; }
+.bag-line .bag-remove { grid-column: 1; justify-self: start; background: none; border: none; color: var(--muted); padding: 0; }
+.bag-line .bag-remove:hover { color: var(--fg); text-decoration: underline; }
+.bag-line .qty { grid-column: 2 / -1; justify-self: end; background: var(--accent); color: var(--accent-fg); border-radius: 12px; }
+.bag-line .qty button { min-width: 44px; min-height: 44px; font-size: 18px; }
+.bag-line .qty button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.bag-units { grid-column: 2 / -1; margin: 0; }
+.bag-payment { margin-top: 16px; background: var(--card); border: 1px solid var(--line); }
+.bag-note { margin: 14px 4px; }
+.bag-warning { padding: 12px 16px; margin: 12px 0; border-radius: 12px; background: var(--peach); line-height: 1.5; }
+.bag-footer { border-top: 1px solid var(--line); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.bag-footer strong { font-size: 23px; letter-spacing: -.5px; }
+.bag-footer .pri { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px; border-radius: 14px; }
+.bag-panel[aria-busy=true] button { cursor: progress; opacity: .7; }
+@media (max-width: 380px) {
+  .bag-line { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; }
+  .bag-delivery { flex-wrap: wrap; padding: 12px; }
+}
+@media (max-height: 480px) {
+  .bag-header, .bag-footer { padding-block: 8px; }
+  .bag-header .eyebrow { display: none; }
+  .bag-footer .pri { margin-top: 5px; min-height: 44px; }
+}

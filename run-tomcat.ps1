@@ -14,7 +14,7 @@ if ($env:DATABASE_URL -match '^postgresql://([^:]+):([^@]+)@([^/]+)/([^?]+)\?(.+
 }
 
 $javaHome = & "$project\mvnw.cmd" help:evaluate -Dexpression=java.home -q -DforceStdout 2>$null
-if (-not $javaHome) { $javaHome = "C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot" }
+if (-not $javaHome -or -not (Test-Path $javaHome)) { $javaHome = "C:\Program Files\Java\jdk-25.0.2" }
 $env:JAVA_HOME = $javaHome
 
 Set-Location $project
