@@ -12,6 +12,7 @@
     "db:start": "powershell -ExecutionPolicy Bypass -File ../backend/scripts/local-db.ps1",
     "db:stop": "powershell -ExecutionPolicy Bypass -File ../backend/scripts/local-db.ps1 -Stop",
     "build": "vite build",
+    "build:backend": "vite build --outDir ../backend/spring/src/main/resources/static",
     "preview": "vite preview --host 0.0.0.0",
     "spring": "powershell -ExecutionPolicy Bypass -File ../backend/run-spring.ps1",
     "tomcat": "powershell -ExecutionPolicy Bypass -File ../backend/run-tomcat.ps1"

@@ -159,7 +159,8 @@ applyTheme(themeMode,false);
 const ses=(k,v)=>{try{if(v===undefined)return JSON.parse(sessionStorage.getItem(k));v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 async function authRequest(path,payload){
   let response;
-  try{response=await fetch(path,{method:payload?'POST':'GET',credentials:'same-origin',headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined,signal:AbortSignal.timeout(15000)})}
+  const apiBase=window.urbanApiUrl||'';
+  try{response=await fetch(apiBase+path,{method:payload?'POST':'GET',credentials:'include',headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined,signal:AbortSignal.timeout(15000)})}
   catch(error){throw new Error(error.name==='TimeoutError'?'That took longer than expected. Please try again.':'Unable to connect. Check your connection and try again.')}
   let data;
   try{data=await response.json()}catch{throw new Error('The service is temporarily unavailable. Please try again.')}

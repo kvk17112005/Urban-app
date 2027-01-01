@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import legacyHtml from '../../backend/spring/src/main/resources/legacy-index.html?raw';
+import legacyHtml from './legacy-index.html?raw';
 import storefrontStyles from './styles.css?raw';
 import homeStyles from './home.css?raw';
 import authStyles from './auth.css?raw';
@@ -15,6 +15,7 @@ window.urbanSignInWithGoogle = signInWithGoogle;
 window.urbanEnablePushNotifications = enablePushNotifications;
 window.urbanGoogleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 window.urbanBackend = import.meta.env.VITE_BACKEND || 'spring';
+window.urbanApiUrl = import.meta.env.VITE_API_URL || '';
 
 
 function readLegacyPage(html) {

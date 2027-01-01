@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   build: {
-    outDir: '../backend/spring/src/main/resources/static',
+    outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
       output: { manualChunks: { react: ['react', 'react-dom/client'] } }
