@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+﻿<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Urban — Your neighbourhood, delivered</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
@@ -15,6 +15,8 @@
   --bg:#161614; --card:#201f1c; --fg:#f0efe9; --muted:#a3a198; --line:#38362f; --accent:#ff8a4c; --accent-fg:#1a1100; --ok:#51cf66; --warn:#e0b341; --bad:#ff6b6b; --soft:#2d2219; --scrim:rgba(0,0,0,.65); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:0 56px}
+.rider-request-popup{position:fixed;inset:0;z-index:1000;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.rider-request-card{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.35)}
 .wrap{max-width:1040px;margin:0 auto}
 header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding-block:10px;border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
@@ -333,6 +335,14 @@ const A={
   assign:id=>{const riderEmail=val('rd-'+id);if(!riderEmail){say('Choose a rider first.');return}return mutate('assign-rider',{orderId:id,riderEmail})},
   pickup:id=>mutate(nodePartnerApi?'confirm-pickup':'pick-up-order',{orderId:id,code:val('otp-'+id)}),
   refreshjobs:()=>refreshState(false),
+  acceptRider:async id=>{try{return await mutate('accept-rider-order',{orderId:id})}catch(error){say(error.message.includes('already')?'Order Already Assigned':error.message);throw error}},
+  rejectRider:id=>mutate('reject-rider-order',{orderId:id}),
+  async enablePush(){
+    if(typeof window.urbanEnablePushNotifications!== 'function')throw new Error('Push notifications are unavailable.');
+    const fcmToken=await window.urbanEnablePushNotifications();
+    await authRequest('/api/actions/rider-presence',{lat:ME.lat,lng:ME.lng,fcmToken});
+    say('Push notifications enabled.');
+  },
   start:id=>mutate('start-delivery',{orderId:id}),
   deliver:id=>mutate('complete-delivery',{orderId:id,code:val('otp-'+id)}),
   approve:id=>mutate('approve-store',{storeId:id}),
@@ -932,9 +942,22 @@ function riderPanel(u){
   const active=assigned.filter(o=>priority.includes(o.status)).sort((a,b)=>priority.indexOf(a.status)-priority.indexOf(b.status));
   const done=assigned.filter(o=>o.status==='delivered');
   const pickups=active.filter(o=>o.status==='rider_assigned').length;
+  const request=S.orders.find(o=>o.status==='ready_for_pickup'&&!o.rider&&!o.rejectedByMe
+    &&o.pickupLat!=null&&o.pickupLng!=null&&hav(u.lat,u.lng,o.pickupLat,o.pickupLng)<=o.searchRadiusKm);
+  const popup=request?`<div class="rider-request-popup" role="dialog" aria-modal="true" aria-label="New delivery request">
+    <div class="rider-request-card">
+      <div class="work-line"><span class="pill ok">New delivery request</span><b data-countdown="${request.id}">${request.assignmentDeadline?Math.max(0,Math.ceil((new Date(request.assignmentDeadline)-Date.now())/1000)):15}s</b></div>
+      <h1>Earn ${rs(request.payout||25)}</h1>
+      <p class="muted">Accept before the countdown expires</p>
+      <div class="work-line">
+        <button class="pri" data-a="acceptRider" data-x="${request.id}">Accept</button>
+        <button data-a="rejectRider" data-x="${request.id}">Reject</button>
+      </div>
+    </div>
+  </div>`:'';
   const summary=active.length?active.length+' active '+(active.length===1?'delivery':'deliveries')+' in '+ME.label:
     waiting.length?waiting.length+' '+(waiting.length===1?'order':'orders')+' awaiting assignment.':'Your delivery queue is clear.';
-  return page(summary,[
+  return popup+page(summary,[
     ['Pickups',pickups,'shop'],['In transit',active.length-pickups,'truck'],['Delivered',done.length,'check']
   ],[['Deliveries',[...active.map(riderCard),...waiting.map(waitingPickupCard)],'No deliveries assigned right now. New assignments will appear here automatically.'],
     ['Completed',done.map(riderCard),'Completed deliveries will appear here.']]);
@@ -1445,6 +1468,15 @@ async function refreshState(shouldRender=true){
   S=result.state;
   if(result.user&&result.user.role==='customer'){CART=S.cart||{};ses('cart',CART)}
   if(USER&&!S.users.some(u=>u.email===USER))S.users.unshift(result.user);
+  if(result.user&&result.user.role==='rider'&&navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(
+      position=>authRequest('/api/actions/rider-presence',{
+        lat:position.coords.latitude,lng:position.coords.longitude
+      }).catch(()=>{}),
+      ()=>{},
+      {enableHighAccuracy:true,maximumAge:15000,timeout:8000}
+    );
+  }
   if(previousUser&&!USER){UI.modal=true;UI.view='shop'}
   stateSnapshot=JSON.stringify(S);
   if(shouldRender)render();
@@ -1470,6 +1502,13 @@ const syncTimer=setInterval(async()=>{
     if(!syncWarning){say('Live sync paused: '+error.message);syncWarning=true}
   }
 },4000);
+setInterval(()=>{
+  document.querySelectorAll('[data-countdown]').forEach(element=>{
+    const order=S.orders.find(o=>String(o.id)===element.dataset.countdown);
+    const deadline=order?.assignmentDeadline?new Date(order.assignmentDeadline).getTime():Date.now();
+    element.textContent=`${Math.max(0,Math.ceil((deadline-Date.now())/1000))}s`;
+  });
+},250);
 window.__urbanCleanup=()=>{clearInterval(syncTimer);clearTimeout(say.t);documentListeners.forEach(([type,listener])=>document.removeEventListener(type,listener));delete window.__urbanCleanup};
 </script>
 
