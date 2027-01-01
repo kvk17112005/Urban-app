@@ -3,13 +3,13 @@ import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyACSY4YagZV-f8GD9rlNAaqwKsZmsOPcas',
-  authDomain: 'urban-app-25aa7.firebaseapp.com',
-  projectId: 'urban-app-25aa7',
-  storageBucket: 'urban-app-25aa7.firebasestorage.app',
-  messagingSenderId: '242109162427',
-  appId: '1:242109162427:web:8a0081c25734ede0939a9e',
-  measurementId: 'G-YE48EC0M0T'
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
 };
 
 const app = initializeApp(firebaseConfig);
@@ -17,8 +17,19 @@ const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
 export async function signInWithGoogle() {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user.getIdToken();
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user.getIdToken();
+  } catch (error) {
+    const messages = {
+      'auth/unauthorized-domain': 'This website domain is not authorized in Firebase Authentication.',
+      'auth/popup-blocked': 'Google sign-in popup was blocked. Allow popups and try again.',
+      'auth/popup-closed-by-user': 'Google sign-in was cancelled.',
+      'auth/cancelled-popup-request': 'Another sign-in popup is already open.',
+      'auth/operation-not-supported-in-this-environment': 'Google sign-in is not supported in this browser.'
+    };
+    throw new Error(messages[error?.code] || error?.message || 'Google sign-in failed.');
+  }
 }
 
 export async function enablePushNotifications() {

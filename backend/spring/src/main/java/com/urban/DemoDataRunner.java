@@ -17,6 +17,8 @@ public class DemoDataRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        jdbc.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS firebase_uid TEXT");
+        jdbc.execute("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL");
         jdbc.execute("""
             CREATE TABLE IF NOT EXISTS stores (
               id TEXT PRIMARY KEY, name TEXT NOT NULL, lat DOUBLE PRECISION NOT NULL,

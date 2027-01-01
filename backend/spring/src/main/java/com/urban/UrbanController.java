@@ -1,6 +1,7 @@
 package com.urban;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.firebase.auth.FirebaseToken;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,14 +18,16 @@ import java.util.*;
 @RequestMapping("/api")
 public class UrbanController {
     private final JdbcTemplate jdbc;
+    private final FirebaseAuthService firebaseAuth;
     private final ObjectMapper mapper = new ObjectMapper();
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
     private static final double CENTER_LAT = 14.91;
     private static final double CENTER_LNG = 78.01;
     private static final double RADIUS_KM = 5.0;
 
-    public UrbanController(JdbcTemplate jdbc) {
+    public UrbanController(JdbcTemplate jdbc, FirebaseAuthService firebaseAuth) {
         this.jdbc = jdbc;
+        this.firebaseAuth = firebaseAuth;
     }
 
     @GetMapping("/health")
@@ -108,6 +111,52 @@ public class UrbanController {
             return error(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
         }
         Long userId = ((Number) row.get("id")).longValue();
+        session.setAttribute("userId", userId);
+        return ResponseEntity.ok(Map.of("user", userPublic(userId)));
+    }
+
+    @PostMapping("/auth/google")
+    public ResponseEntity<?> googleLogin(@RequestBody Map<String, Object> body, HttpSession session) {
+        String idToken = body.get("idToken") instanceof String value ? value : "";
+        if (idToken.isBlank()) {
+            return error(HttpStatus.BAD_REQUEST, "A Google sign-in token is required.");
+        }
+        FirebaseToken decoded;
+        try {
+            decoded = firebaseAuth.verify(idToken);
+        } catch (Exception ignored) {
+            return error(HttpStatus.UNAUTHORIZED, "Google sign-in could not be verified.");
+        }
+        if (!Boolean.TRUE.equals(decoded.isEmailVerified()) || decoded.getEmail() == null) {
+            return error(HttpStatus.UNAUTHORIZED, "A verified Google email address is required.");
+        }
+        String email = decoded.getEmail().trim().toLowerCase(Locale.ROOT);
+        String name = decoded.getName() == null || decoded.getName().isBlank()
+            ? email.split("@")[0]
+            : decoded.getName().trim();
+        List<Map<String, Object>> existing = jdbc.queryForList(
+            "SELECT id,firebase_uid FROM users WHERE firebase_uid=? OR email=? LIMIT 1",
+            decoded.getUid(), email
+        );
+        Long userId;
+        if (existing.isEmpty()) {
+            jdbc.update("""
+                INSERT INTO users(email,password_hash,name,role,status,firebase_uid)
+                VALUES(?,NULL,?,'customer','active',?)
+                """, email, name, decoded.getUid());
+            userId = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
+        } else {
+            Map<String, Object> row = existing.get(0);
+            Object linkedUid = row.get("firebase_uid");
+            if (linkedUid != null && !decoded.getUid().equals(String.valueOf(linkedUid))) {
+                return error(HttpStatus.CONFLICT, "This Google account is already linked to another Urban account.");
+            }
+            userId = ((Number) row.get("id")).longValue();
+            jdbc.update("""
+                UPDATE users SET firebase_uid=?, name=CASE WHEN name IS NULL OR name='' THEN ? ELSE name END
+                WHERE id=?
+                """, decoded.getUid(), name, userId);
+        }
         session.setAttribute("userId", userId);
         return ResponseEntity.ok(Map.of("user", userPublic(userId)));
     }

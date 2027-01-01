@@ -21,7 +21,7 @@ import static org.mockito.Mockito.*;
 
 class UrbanControllerTests {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final UrbanController controller = new UrbanController(jdbc);
+    private final UrbanController controller = new UrbanController(jdbc, null);
 
     @Test
     void stateIncludesSingleSavedItemAndItsInventory() throws SQLException {
@@ -54,7 +54,7 @@ class UrbanControllerTests {
             """, 1L)).thenReturn(Map.of("id", 1L, "email", "test@example.com",
                 "name", "Test User", "role", "customer", "status", "active"));
 
-        var state = assertInstanceOf(Map.class, new UrbanController(stateJdbc).state(session).get("state"));
+        var state = assertInstanceOf(Map.class, new UrbanController(stateJdbc, null).state(session).get("state"));
         assertEquals(Map.of("rice5", 1), state.get("cart"));
         assertEquals(Map.of("A|rice5", Map.of("price", 375.0, "stock", 8, "res", 0)), state.get("inv"));
         verify(row, never()).next();
