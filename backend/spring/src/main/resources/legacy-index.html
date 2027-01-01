@@ -550,9 +550,9 @@ function catalogue(){
 }
 function shop(u){
   const n=Object.values(cartItems()).reduce((a,b)=>a+b,0);
-  return `<div class="announcement"><span>A little more local. A lot more convenient.</span><span>Made for ${ME.label} ${icon('pin')}</span></div>
+  return `<div class="announcement"><span>A little more local. A lot more convenient.</span><span><b>15–25 min</b> delivery ${icon('truck')}</span></div>
   <header class="store-header"><div class="wrap bar"><button class="logo" data-a="home" aria-label="Urban home">${brand()}</button>
-    <details class="delivery-location"><summary>${icon('pin')}<span><small>DELIVERING IN</small><b>${ME.label} <span class="location-chevron">⌄</span></b></span></summary><div class="delivery-area-panel"><b>Your local delivery area</b><p>Urban currently lists stores within ${RADIUS} km of central ${ME.label}. Product availability depends on open stores and their stock.</p><span>Delivery estimates appear in your bag.</span></div></details>
+    <details class="delivery-location"><summary>${icon('pin')}<span><small>DELIVERING TO</small><b>${ME.label} <span class="location-chevron">⌄</span></b></span></summary><div class="delivery-area-panel"><b>Fast delivery in ${ME.label}</b><p>Enter your delivery address at checkout. Availability is confirmed using your exact address.</p><span>Delivery estimates appear in your bag.</span></div></details>
     <div class="search">${icon('search')}<input id="q" type="search" placeholder="What are you looking for?" value="${esc(UI.q)}" aria-label="Search products"><span class="search-hint">Explore local</span></div>
     <div class="header-actions"><button class="icon-button theme-toggle" data-a="theme" aria-label="Toggle colour theme">${icon('moon')}${icon('sun')}</button>${u?`<button class="orders-button" data-a="view" data-x="orders" aria-label="My orders" title="My orders">${icon('receipt')}<span>My orders</span></button>${customerProfileMenu(u)}`:'<button class="login-button" data-a="openlogin">Sign in</button>'}
     <button class="cart-button" data-a="drawer" aria-label="Open bag, ${n} items">${icon('bag')}<span>My bag</span><b>${n}</b></button></div></div></header>
@@ -560,17 +560,24 @@ function shop(u){
   ${UI.view==='orders'&&u?myOrders(u):category?catalogue():`
     <section class="hero quick-hero">
       <div class="hero-copy"><span class="eyebrow"><span class="live-dot"></span> TADIPATRI'S EVERYDAY STORE</span><h1>Good things.<br><em>Closer than ever.</em></h1><p>Groceries, everyday style, and your favourite local shops. All in one place.</p><button class="pri hero-cta" data-a="browse">Explore the neighbourhood ${icon('arrow')}</button></div>
-      <div class="quick-hero-art" aria-hidden="true"><div class="hero-art-circle"></div><span class="hero-sticker">SHOP LOCAL.<br>FEEL GOOD.</span><div class="hero-art-shirt">${art('shirt')}</div><div class="hero-art-rice">${art('rice')}</div><div class="hero-art-oil">${art('oil')}</div><span class="hero-art-caption">Daily essentials. Local favourites.</span></div>
+      <div class="quick-hero-art" aria-hidden="true"><div class="hero-art-circle"></div><span class="hero-sticker">FAST DELIVERY.<br>FRESH FINDS.</span><div class="hero-art-shirt">${art('shirt')}</div><div class="hero-art-rice">${art('rice')}</div><div class="hero-art-oil">${art('oil')}</div><span class="hero-art-caption">Everyday essentials, delivered.</span></div>
     </section>
-    <div class="benefit-strip"><div>${icon('pin')}<span>Serving <b>central Tadipatri</b></span></div><div>${icon('shop')}<span>Support <b>local stores</b></span></div><div>${icon('bag')}<span>Pay <b>on delivery</b></span></div></div>
+    <div class="benefit-strip"><div>${icon('truck')}<span><b>Fast delivery</b> in your area</span></div><div>${icon('bag')}<span><b>Pay on delivery</b></span></div><div>${icon('check')}<span><b>Easy order tracking</b></span></div></div>
+    <section class="quick-offers" aria-label="Offers"><a href="?category=groceries" class="quick-offer grocery-offer"><span class="eyebrow">DAILY ESSENTIALS</span><strong>Top up your pantry</strong><small>Groceries delivered to your door</small><b>Shop groceries ${icon('arrow')}</b></a><a href="?category=mens-fashion" class="quick-offer style-offer"><span class="eyebrow">EVERYDAY STYLE</span><strong>Fresh finds nearby</strong><small>Easy picks for every day</small><b>Explore fashion ${icon('arrow')}</b></a></section>
     <section class="category-section" aria-labelledby="category-heading"><div class="section-heading"><div><span class="eyebrow">A LITTLE OF WHAT YOU LOVE</span><h2 id="category-heading">Shop by category</h2></div><span class="section-aside">Local finds. Everyday favourites.</span></div>
     <div class="cats">${categories.map(({slug,label,desc,artwork:a},i)=>`<a class="cat cat-${i}" href="?category=${slug}"><span class="category-copy"><b>${label}</b><small>${desc}</small><span class="category-link">Shop now ${icon('arrow')}</span></span><span class="tile">${a==='grid'?icon('grid'):art(a)}</span></a>`).join('')}</div></section>
     <div class="shopping-edits"><a class="shopping-edit pantry-edit" href="?category=groceries"><span><small>THE DAILY TOP-UP</small><b>A happier pantry<br>starts here.</b><span class="edit-cta">Shop groceries ${icon('arrow')}</span></span><span class="edit-art">${art('oil')}${art('rice')}</span></a><a class="shopping-edit style-edit" href="?category=mens-fashion"><span><small>YOUR EVERYDAY WARDROBE</small><b>Fresh fits.<br>Found nearby.</b><span class="edit-cta">Explore fashion ${icon('arrow')}</span></span><span class="edit-art">${art('shirt')}${art('trouser')}</span></a></div>
     ${catalogue()}
-    <section class="nearby-section" aria-labelledby="nearby-heading"><div class="section-heading"><div><span class="eyebrow">THE PEOPLE BEHIND YOUR ORDER</span><h2 id="nearby-heading">Local shops, ready for you.</h2></div><span class="section-aside">Open in our service area</span></div><div class="nearby-grid">${S.stores.filter(eligible).map(s=>`<article class="nearby-store"><span class="nearby-store-icon">${icon('shop')}</span><div><h3>${esc(s.name)}</h3><p>${hav(s.lat,s.lng,ME.lat,ME.lng).toFixed(1)} km from central ${ME.label}</p><span class="store-open"><span></span>Accepting orders</span></div></article>`).join('')||'<p class="muted">No stores are open in our service area right now. Please check back soon.</p>'}</div></section>
+    <section class="customer-promise" aria-labelledby="promise-heading"><div><span class="eyebrow">URBAN PROMISE</span><h2 id="promise-heading">Your everyday, sorted.</h2><p>Simple ordering, clear delivery updates and easy support.</p></div><div class="promise-list"><span>${icon('truck')}Fast delivery</span><span>${icon('receipt')}Clear order history</span><span>${icon('check')}Delivery confirmation</span></div></section>
     <section class="local-banner"><span class="local-banner-icon">${icon('shop')}</span><div><span class="eyebrow">SMALL SHOPS. BIG HEART.</span><h2>Good for you. Great for your neighbourhood.</h2><p>Every order keeps a local story going. Thanks for shopping close to home.</p></div><span class="local-stamp">LOVE<br>YOUR<br><b>LOCAL ↗</b></span></section>
   `}
-  </main><footer class="wrap footer"><span class="logo">${brand()}</span><p>Your neighbourhood. A little closer.</p><span>Made for everyday life in ${ME.label}.</span><button class="link" data-a="openlogin">Partner with Urban ${icon('arrow')}</button></footer>${n&&!UI.drawer?`<button class="mobile-bag" data-a="drawer">${icon('bag')}<span>${n} item${n===1?'':'s'} in your bag</span><b>View bag →</b></button>`:''}`;
+  </main><footer class="wrap footer"><span class="logo">${brand()}</span><p>Your neighbourhood. A little closer.</p><span>Made for everyday life in ${ME.label}.</span><button class="link" data-a="openlogin">Partner with Urban ${icon('arrow')}</button></footer>
+  <nav class="mobile-bottom-nav" aria-label="Customer navigation">
+    <button data-a="home" class="${UI.view==='shop'?'active':''}" aria-label="Home">${icon('grid')}<span>Home</span></button>
+    <button data-a="browse" aria-label="Browse products">${icon('search')}<span>Search</span></button>
+    <button data-a="view" data-x="orders" aria-label="My orders">${icon('receipt')}<span>Orders</span></button>
+    <button data-a="drawer" aria-label="Open bag">${icon('bag')}<span>Bag${n?` (${n})`:''}</span></button>
+  </nav>${n&&!UI.drawer?`<button class="mobile-bag" data-a="drawer">${icon('bag')}<span>${n} item${n===1?'':'s'} in your bag</span><b>View bag →</b></button>`:''}`;
 }
 const orderDate=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
 const orderGroup=o=>['delivered','cancelled'].includes(o.status)?o.status:'active';
@@ -588,7 +595,6 @@ function orderTrack(status){
 function orderCard(o){
   const group=orderGroup(o),active=group==='active';
   const status=group==='cancelled'?'Cancelled':STEPS.find(([key])=>key===o.status)?.[1]||'Order received';
-  const shopName=store(o.store)?.name;
   const date=o.createdAt&&new Date(o.createdAt);
   const lines=Object.entries(o.items);
   const last=Array.isArray(o.hist)?o.hist.at(-1):null;
@@ -607,7 +613,6 @@ function orderCard(o){
     ${group==='cancelled'&&reason?`<p class="order-reason">${esc(reason)}</p>`:''}
     <div class="order-body">
       <div class="order-products">
-        ${shopName?`<div class="order-shop">${icon('shop')}${esc(shopName)}</div>`:''}
         ${lines.map(([v,q])=>{
           const product=S.products.find(p=>p.v.some(x=>x.id===v));
           const variant=product?.v.find(x=>x.id===v);

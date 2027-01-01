@@ -550,9 +550,9 @@ function catalogue(){\r
 }\r
 function shop(u){\r
   const n=Object.values(cartItems()).reduce((a,b)=>a+b,0);\r
-  return \`<div class="announcement"><span>A little more local. A lot more convenient.</span><span>Made for \${ME.label} \${icon('pin')}</span></div>\r
+  return \`<div class="announcement"><span>A little more local. A lot more convenient.</span><span><b>15–25 min</b> delivery \${icon('truck')}</span></div>\r
   <header class="store-header"><div class="wrap bar"><button class="logo" data-a="home" aria-label="Urban home">\${brand()}</button>\r
-    <details class="delivery-location"><summary>\${icon('pin')}<span><small>DELIVERING IN</small><b>\${ME.label} <span class="location-chevron">⌄</span></b></span></summary><div class="delivery-area-panel"><b>Your local delivery area</b><p>Urban currently lists stores within \${RADIUS} km of central \${ME.label}. Product availability depends on open stores and their stock.</p><span>Delivery estimates appear in your bag.</span></div></details>\r
+    <details class="delivery-location"><summary>\${icon('pin')}<span><small>DELIVERING TO</small><b>\${ME.label} <span class="location-chevron">⌄</span></b></span></summary><div class="delivery-area-panel"><b>Fast delivery in \${ME.label}</b><p>Enter your delivery address at checkout. Availability is confirmed using your exact address.</p><span>Delivery estimates appear in your bag.</span></div></details>\r
     <div class="search">\${icon('search')}<input id="q" type="search" placeholder="What are you looking for?" value="\${esc(UI.q)}" aria-label="Search products"><span class="search-hint">Explore local</span></div>\r
     <div class="header-actions"><button class="icon-button theme-toggle" data-a="theme" aria-label="Toggle colour theme">\${icon('moon')}\${icon('sun')}</button>\${u?\`<button class="orders-button" data-a="view" data-x="orders" aria-label="My orders" title="My orders">\${icon('receipt')}<span>My orders</span></button>\${customerProfileMenu(u)}\`:'<button class="login-button" data-a="openlogin">Sign in</button>'}\r
     <button class="cart-button" data-a="drawer" aria-label="Open bag, \${n} items">\${icon('bag')}<span>My bag</span><b>\${n}</b></button></div></div></header>\r
@@ -560,17 +560,24 @@ function shop(u){\r
   \${UI.view==='orders'&&u?myOrders(u):category?catalogue():\`\r
     <section class="hero quick-hero">\r
       <div class="hero-copy"><span class="eyebrow"><span class="live-dot"></span> TADIPATRI'S EVERYDAY STORE</span><h1>Good things.<br><em>Closer than ever.</em></h1><p>Groceries, everyday style, and your favourite local shops. All in one place.</p><button class="pri hero-cta" data-a="browse">Explore the neighbourhood \${icon('arrow')}</button></div>\r
-      <div class="quick-hero-art" aria-hidden="true"><div class="hero-art-circle"></div><span class="hero-sticker">SHOP LOCAL.<br>FEEL GOOD.</span><div class="hero-art-shirt">\${art('shirt')}</div><div class="hero-art-rice">\${art('rice')}</div><div class="hero-art-oil">\${art('oil')}</div><span class="hero-art-caption">Daily essentials. Local favourites.</span></div>\r
+      <div class="quick-hero-art" aria-hidden="true"><div class="hero-art-circle"></div><span class="hero-sticker">FAST DELIVERY.<br>FRESH FINDS.</span><div class="hero-art-shirt">\${art('shirt')}</div><div class="hero-art-rice">\${art('rice')}</div><div class="hero-art-oil">\${art('oil')}</div><span class="hero-art-caption">Everyday essentials, delivered.</span></div>\r
     </section>\r
-    <div class="benefit-strip"><div>\${icon('pin')}<span>Serving <b>central Tadipatri</b></span></div><div>\${icon('shop')}<span>Support <b>local stores</b></span></div><div>\${icon('bag')}<span>Pay <b>on delivery</b></span></div></div>\r
+    <div class="benefit-strip"><div>\${icon('truck')}<span><b>Fast delivery</b> in your area</span></div><div>\${icon('bag')}<span><b>Pay on delivery</b></span></div><div>\${icon('check')}<span><b>Easy order tracking</b></span></div></div>\r
+    <section class="quick-offers" aria-label="Offers"><a href="?category=groceries" class="quick-offer grocery-offer"><span class="eyebrow">DAILY ESSENTIALS</span><strong>Top up your pantry</strong><small>Groceries delivered to your door</small><b>Shop groceries \${icon('arrow')}</b></a><a href="?category=mens-fashion" class="quick-offer style-offer"><span class="eyebrow">EVERYDAY STYLE</span><strong>Fresh finds nearby</strong><small>Easy picks for every day</small><b>Explore fashion \${icon('arrow')}</b></a></section>\r
     <section class="category-section" aria-labelledby="category-heading"><div class="section-heading"><div><span class="eyebrow">A LITTLE OF WHAT YOU LOVE</span><h2 id="category-heading">Shop by category</h2></div><span class="section-aside">Local finds. Everyday favourites.</span></div>\r
     <div class="cats">\${categories.map(({slug,label,desc,artwork:a},i)=>\`<a class="cat cat-\${i}" href="?category=\${slug}"><span class="category-copy"><b>\${label}</b><small>\${desc}</small><span class="category-link">Shop now \${icon('arrow')}</span></span><span class="tile">\${a==='grid'?icon('grid'):art(a)}</span></a>\`).join('')}</div></section>\r
     <div class="shopping-edits"><a class="shopping-edit pantry-edit" href="?category=groceries"><span><small>THE DAILY TOP-UP</small><b>A happier pantry<br>starts here.</b><span class="edit-cta">Shop groceries \${icon('arrow')}</span></span><span class="edit-art">\${art('oil')}\${art('rice')}</span></a><a class="shopping-edit style-edit" href="?category=mens-fashion"><span><small>YOUR EVERYDAY WARDROBE</small><b>Fresh fits.<br>Found nearby.</b><span class="edit-cta">Explore fashion \${icon('arrow')}</span></span><span class="edit-art">\${art('shirt')}\${art('trouser')}</span></a></div>\r
     \${catalogue()}\r
-    <section class="nearby-section" aria-labelledby="nearby-heading"><div class="section-heading"><div><span class="eyebrow">THE PEOPLE BEHIND YOUR ORDER</span><h2 id="nearby-heading">Local shops, ready for you.</h2></div><span class="section-aside">Open in our service area</span></div><div class="nearby-grid">\${S.stores.filter(eligible).map(s=>\`<article class="nearby-store"><span class="nearby-store-icon">\${icon('shop')}</span><div><h3>\${esc(s.name)}</h3><p>\${hav(s.lat,s.lng,ME.lat,ME.lng).toFixed(1)} km from central \${ME.label}</p><span class="store-open"><span></span>Accepting orders</span></div></article>\`).join('')||'<p class="muted">No stores are open in our service area right now. Please check back soon.</p>'}</div></section>\r
+    <section class="customer-promise" aria-labelledby="promise-heading"><div><span class="eyebrow">URBAN PROMISE</span><h2 id="promise-heading">Your everyday, sorted.</h2><p>Simple ordering, clear delivery updates and easy support.</p></div><div class="promise-list"><span>\${icon('truck')}Fast delivery</span><span>\${icon('receipt')}Clear order history</span><span>\${icon('check')}Delivery confirmation</span></div></section>\r
     <section class="local-banner"><span class="local-banner-icon">\${icon('shop')}</span><div><span class="eyebrow">SMALL SHOPS. BIG HEART.</span><h2>Good for you. Great for your neighbourhood.</h2><p>Every order keeps a local story going. Thanks for shopping close to home.</p></div><span class="local-stamp">LOVE<br>YOUR<br><b>LOCAL ↗</b></span></section>\r
   \`}\r
-  </main><footer class="wrap footer"><span class="logo">\${brand()}</span><p>Your neighbourhood. A little closer.</p><span>Made for everyday life in \${ME.label}.</span><button class="link" data-a="openlogin">Partner with Urban \${icon('arrow')}</button></footer>\${n&&!UI.drawer?\`<button class="mobile-bag" data-a="drawer">\${icon('bag')}<span>\${n} item\${n===1?'':'s'} in your bag</span><b>View bag →</b></button>\`:''}\`;\r
+  </main><footer class="wrap footer"><span class="logo">\${brand()}</span><p>Your neighbourhood. A little closer.</p><span>Made for everyday life in \${ME.label}.</span><button class="link" data-a="openlogin">Partner with Urban \${icon('arrow')}</button></footer>\r
+  <nav class="mobile-bottom-nav" aria-label="Customer navigation">\r
+    <button data-a="home" class="\${UI.view==='shop'?'active':''}" aria-label="Home">\${icon('grid')}<span>Home</span></button>\r
+    <button data-a="browse" aria-label="Browse products">\${icon('search')}<span>Search</span></button>\r
+    <button data-a="view" data-x="orders" aria-label="My orders">\${icon('receipt')}<span>Orders</span></button>\r
+    <button data-a="drawer" aria-label="Open bag">\${icon('bag')}<span>Bag\${n?\` (\${n})\`:''}</span></button>\r
+  </nav>\${n&&!UI.drawer?\`<button class="mobile-bag" data-a="drawer">\${icon('bag')}<span>\${n} item\${n===1?'':'s'} in your bag</span><b>View bag →</b></button>\`:''}\`;\r
 }\r
 const orderDate=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});\r
 const orderGroup=o=>['delivered','cancelled'].includes(o.status)?o.status:'active';\r
@@ -588,7 +595,6 @@ function orderTrack(status){\r
 function orderCard(o){\r
   const group=orderGroup(o),active=group==='active';\r
   const status=group==='cancelled'?'Cancelled':STEPS.find(([key])=>key===o.status)?.[1]||'Order received';\r
-  const shopName=store(o.store)?.name;\r
   const date=o.createdAt&&new Date(o.createdAt);\r
   const lines=Object.entries(o.items);\r
   const last=Array.isArray(o.hist)?o.hist.at(-1):null;\r
@@ -607,7 +613,6 @@ function orderCard(o){\r
     \${group==='cancelled'&&reason?\`<p class="order-reason">\${esc(reason)}</p>\`:''}\r
     <div class="order-body">\r
       <div class="order-products">\r
-        \${shopName?\`<div class="order-shop">\${icon('shop')}\${esc(shopName)}</div>\`:''}\r
         \${lines.map(([v,q])=>{\r
           const product=S.products.find(p=>p.v.some(x=>x.id===v));\r
           const variant=product?.v.find(x=>x.id===v);\r
@@ -3829,6 +3834,20 @@ button[aria-busy=true] {\r
 .delivery-area-panel p { margin: 10px 0; color: var(--muted); line-height: 1.7; }\r
 .delivery-area-panel > span { font-size: 12px; color: var(--ok); }\r
 .storefront { padding-top: 22px; }\r
+.quick-offers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0 8px; }\r
+.quick-offer { min-height: 155px; display: grid; align-content: center; gap: 7px; padding: 22px; border-radius: 18px; color: var(--fg); text-decoration: none; overflow: hidden; }\r
+.quick-offer strong { font: 700 clamp(20px,3vw,28px)/1.05 var(--display); letter-spacing: -.03em; }\r
+.quick-offer small { color: var(--muted); }\r
+.quick-offer b { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; }\r
+.grocery-offer { background: var(--mint); }\r
+.style-offer { background: var(--peach); }\r
+.customer-promise { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 28px 0; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }\r
+.customer-promise h2 { margin: 7px 0 5px; font-size: 24px; }\r
+.customer-promise p { margin: 0; color: var(--muted); }\r
+.promise-list { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: flex-end; }\r
+.promise-list span { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; }\r
+.promise-list .icon { width: 18px; color: var(--ok); }\r
+.mobile-bottom-nav { display: none; }\r
 .quick-hero { min-height: 300px; grid-template-columns: 1.1fr 1fr; background: var(--mint); border-radius: 20px; }\r
 .quick-hero .hero-copy { padding: 32px 0 32px 38px; }\r
 .quick-hero h1 { font-size: 46px; margin: 17px 0 13px; letter-spacing: -2px; line-height: 1.03; }\r
@@ -3945,6 +3964,20 @@ button[aria-busy=true] {\r
 @media (max-width:540px) {\r
   .storefront { padding-top: 14px; }\r
   .announcement { display: none; }\r
+  .quick-offers { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }\r
+  .quick-offer { min-height: 126px; padding: 14px; border-radius: 14px; }\r
+  .quick-offer strong { font-size: 17px; }\r
+  .quick-offer small { font-size: 10px; }\r
+  .quick-offer b { font-size: 10px; }\r
+  .customer-promise { align-items: flex-start; flex-direction: column; gap: 15px; padding: 18px; }\r
+  .customer-promise h2 { font-size: 21px; }\r
+  .promise-list { justify-content: flex-start; gap: 8px 12px; }\r
+  .mobile-bottom-nav { position: fixed; inset: auto 0 0; z-index: 30; display: grid; grid-template-columns: repeat(4,1fr); min-height: 66px; padding: 7px max(8px,env(safe-area-inset-left,0px)) calc(7px + env(safe-area-inset-bottom,0px)); background: color-mix(in srgb,var(--card) 94%,transparent); border-top: 1px solid var(--line); backdrop-filter: blur(18px); box-shadow: 0 -8px 24px rgba(20,18,14,.08); }\r
+  .mobile-bottom-nav button { display: grid; justify-items: center; gap: 3px; min-height: 48px; padding: 4px; border: 0; background: transparent; color: var(--muted); font-size: 10px; font-weight: 600; }\r
+  .mobile-bottom-nav button.active { color: var(--accent); }\r
+  .mobile-bottom-nav .icon { width: 21px; height: 21px; }\r
+  body { padding-bottom: 82px; }\r
+  .mobile-bag { bottom: 76px; }\r
   .quick-hero { grid-template-columns: 1.3fr .7fr; min-height: 235px; border-radius: 14px; padding-bottom: 0; }\r
   .quick-hero .hero-copy { padding: 22px 0 23px 20px; }\r
   .quick-hero .hero-copy > .eyebrow { font-size: 6px; letter-spacing: .7px; white-space: nowrap; }\r
