@@ -4,15 +4,12 @@ Urban is a local shopping and delivery demo with customer, store, rider and admi
 
 ## Project structure
 
-- `src/App.jsx`: React wrapper that loads the existing HTML application and scoped style files.
-- `src/styles.css`: responsive storefront and dashboard styles, light/dark themes, and motion preferences.
-- `src/home.css` and `src/auth.css`: home-page and account-access refinements.
-- `urban-spring/src/main/resources/legacy-index.html`: the UI, styling, cart, dashboards and API calls.
-- `urban-spring/src/main/java/com/urban/UrbanController.java`: Spring REST endpoints for authentication, catalogue, carts, orders and role actions.
-- `DemoDataRunner.java`: PostgreSQL table creation and demo account/catalogue seeding at startup.
-- `SecurityConfig.java`: Spring security configuration; endpoint permissions are implemented in the controller.
-- `server.js`: alternative Node/PostgreSQL backend. Its schema and password format differ from Spring; use a separate database when running it.
-- `vite.config.js`: frontend server on port 5173, `/api` proxy to port 3000, and production output in Spring's static resources.
+- `frontend/`: React/Vite client, UI styles, tests, and frontend scripts.
+- `backend/spring/`: Spring REST API and backend static resources.
+- `backend/server.js`: alternative Node/PostgreSQL backend.
+- `backend/scripts/`: database and Spring launcher scripts.
+
+Run frontend commands from `frontend/` and backend commands from `backend/`.
 
 ## Prerequisites
 
@@ -20,22 +17,29 @@ This checkout was verified with Node 25.9.0, npm 11.12.1, Java 25.0.2, Maven 3.9
 
 ## Start locally
 
-On first setup, run these commands from the repository root:
+On first setup:
 
 ```powershell
+cd frontend
 npm ci
 npm run db:start
 ```
 
-For each development session, including after a reboot:
+For each development session, run the frontend and backend in separate terminals:
 
 ```powershell
-npm run dev
+cd frontend
+npm run dev:ui
+```
+
+```powershell
+cd backend
+npm run spring
 ```
 
 Open http://localhost:5173. Vite forwards API requests to Spring at http://localhost:3000.
 
-On Windows with the project database, `npm run dev` starts PostgreSQL and Spring Boot if needed, checks the catalogue API, then starts Vite. Ctrl+C stops Vite. Spring and PostgreSQL stay available for the next session. Use `npm run dev:ui` for the frontend alone. With an external database, start `npm run spring` separately first.
+The frontend and backend run in separate terminals. Use `npm run dev:ui` from `frontend/` for the frontend and `npm run spring` from `backend/` for the Spring API. With an external database, configure the root `.env` before starting the backend.
 
 `db:start` discovers installed PostgreSQL using PATH or its Windows service registration. You can also set `POSTGRES_BIN` to its `bin` directory. It creates an isolated cluster in `.local/postgres`, listens only on `127.0.0.1:55432`, creates the `urban` database and writes a random password into `.env`. It does not change the existing PostgreSQL service. Both `.local/` and `.env` are ignored by Git. Subsequent starts retain the database.
 
@@ -59,15 +63,16 @@ Signup supports customers, store partners and riders. Store/rider accounts need 
 ## Build and verify
 
 ```powershell
+cd frontend
 npm run build
-. ./scripts/load-env.ps1
-mvn -f urban-spring/pom.xml verify
+cd ../backend
+.\mvnw.cmd -f spring/pom.xml verify
 powershell -ExecutionPolicy Bypass -File ./scripts/smoke-test.ps1
 ```
 
-The smoke test requires both running servers. It checks database health, seeded products, and login/session/state/logout for every demo role. The existing Java context test mocks JDBC and does not verify database behavior. The production build packages the frontend into `urban-spring/target/urban-0.0.1-SNAPSHOT.war`; after building, `npm run spring` also serves the frontend at port 3000.
+The smoke test requires both running servers. It checks database health, seeded products, and login/session/state/logout for every demo role. The existing Java context test mocks JDBC and does not verify database behavior. The production build packages the frontend into `backend/spring/target/urban-0.0.1-SNAPSHOT.war`; after building, `npm run spring` also serves the frontend at port 3000.
 
-The checked-in Maven wrapper is available when Maven is absent, but its configured distribution download has not been verified during this setup. The optional `npm run tomcat` script expects a separate `apache-tomcat-10.1.63` installation at the project root; embedded Spring Boot does not need it.
+The checked-in Maven wrapper is available when Maven is absent, but its configured distribution download has not been verified during this setup. The optional `npm run tomcat` script expects a separate `apache-tomcat-10.1.63` installation under `backend/`; embedded Spring Boot does not need it.
 
 ## Review findings / remaining work
 

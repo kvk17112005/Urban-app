@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 'use strict';
 
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const http = require('http');
 const fs = require('fs');
@@ -20,7 +20,7 @@ const { getAuth: getFirebaseAuth } = require('firebase-admin/auth');
 const { getMessaging: getFirebaseMessaging } = require('firebase-admin/messaging');
 
 const port = Number(process.env.PORT || 3000);
-const demoFile = path.join(__dirname, 'urban-spring/src/main/resources/legacy-index.html');
+const demoFile = path.join(__dirname, 'spring/src/main/resources/legacy-index.html');
 const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 7;
 const RADIUS_KM = 5;

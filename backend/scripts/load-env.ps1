@@ -1,4 +1,4 @@
-$envFile = Join-Path (Split-Path $PSScriptRoot -Parent) '.env'
+$envFile = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) '.env'
 if (Test-Path -LiteralPath $envFile) {
     Get-Content -LiteralPath $envFile | ForEach-Object {
         if ($_ -match '^\s*([^#=\s]+)\s*=(.*)$') {

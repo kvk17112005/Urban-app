@@ -19,7 +19,7 @@ if ($Stop) {
     exit $LASTEXITCODE
 }
 New-Item -ItemType Directory -Path $local -Force | Out-Null
-$envFile = Join-Path $root '.env'
+$envFile = Join-Path (Split-Path $root -Parent) '.env'
 if (-not (Test-Path "$data/PG_VERSION")) {
     if (Test-Path $envFile) { throw 'Existing .env found. Configure your database manually or move .env before creating an isolated local database.' }
     $password = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')

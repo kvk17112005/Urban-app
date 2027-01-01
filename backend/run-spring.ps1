@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/scripts/load-env.ps1"
-Push-Location "$PSScriptRoot/urban-spring"
+Push-Location "$PSScriptRoot/spring"
 try {
     if (Get-Command mvn.cmd -ErrorAction SilentlyContinue) {
         & mvn.cmd spring-boot:run

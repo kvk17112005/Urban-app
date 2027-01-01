@@ -1,6 +1,6 @@
 $root = $PSScriptRoot
 $tomcat = Join-Path $root "apache-tomcat-10.1.63"
-$project = Join-Path $root "urban-spring"
+$project = Join-Path $root "spring"
 
 Get-Content (Join-Path $root ".env") | Where-Object { $_ -match '=' -and $_ -notmatch '^#' } | ForEach-Object {
   $name, $value = $_ -split '=', 2

@@ -8,13 +8,13 @@
     "predev": "node scripts/ensure-api.js",
     "dev": "vite --host 0.0.0.0",
     "dev:ui": "vite --host 127.0.0.1",
-    "server": "node server.js",
-    "db:start": "powershell -ExecutionPolicy Bypass -File ./scripts/local-db.ps1",
-    "db:stop": "powershell -ExecutionPolicy Bypass -File ./scripts/local-db.ps1 -Stop",
+    "server": "node ../backend/server.js",
+    "db:start": "powershell -ExecutionPolicy Bypass -File ../backend/scripts/local-db.ps1",
+    "db:stop": "powershell -ExecutionPolicy Bypass -File ../backend/scripts/local-db.ps1 -Stop",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "spring": "powershell -ExecutionPolicy Bypass -File ./run-spring.ps1",
-    "tomcat": "powershell -ExecutionPolicy Bypass -File ./run-tomcat.ps1"
+    "spring": "powershell -ExecutionPolicy Bypass -File ../backend/run-spring.ps1",
+    "tomcat": "powershell -ExecutionPolicy Bypass -File ../backend/run-tomcat.ps1"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.1.1",

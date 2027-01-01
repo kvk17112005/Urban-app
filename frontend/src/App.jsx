@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import legacyHtml from '../urban-spring/src/main/resources/legacy-index.html?raw';
+import legacyHtml from '../../backend/spring/src/main/resources/legacy-index.html?raw';
 import storefrontStyles from './styles.css?raw';
 import homeStyles from './home.css?raw';
 import authStyles from './auth.css?raw';
