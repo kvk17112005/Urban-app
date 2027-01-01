@@ -19,15 +19,24 @@ import java.util.*;
 public class UrbanController {
     private final JdbcTemplate jdbc;
     private final FirebaseAuthService firebaseAuth;
+    private final CartService carts;
+    private final OrderService orders;
+    private final DeliveryService deliveries;
+    private final PaymentService payments;
     private final ObjectMapper mapper = new ObjectMapper();
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
     private static final double CENTER_LAT = 14.91;
     private static final double CENTER_LNG = 78.01;
     private static final double RADIUS_KM = 5.0;
 
-    public UrbanController(JdbcTemplate jdbc, FirebaseAuthService firebaseAuth) {
+    public UrbanController(JdbcTemplate jdbc, FirebaseAuthService firebaseAuth, CartService carts,
+                           OrderService orders, DeliveryService deliveries, PaymentService payments) {
         this.jdbc = jdbc;
         this.firebaseAuth = firebaseAuth;
+        this.carts = carts;
+        this.orders = orders;
+        this.deliveries = deliveries;
+        this.payments = payments;
     }
 
     @GetMapping("/health")
@@ -200,14 +209,7 @@ public class UrbanController {
         Long userId = ((Number) user.get("id")).longValue();
         if (!"customer".equals(user.get("role"))) throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can update carts.");
         Map<String, Integer> items = parseItems(body.get("items"));
-        jdbc.update("INSERT INTO shopping_carts(user_id) VALUES(?) ON CONFLICT(user_id) DO UPDATE SET updated_at=NOW()", userId);
-        jdbc.update("DELETE FROM shopping_cart_items WHERE user_id=?", userId);
-        for (var entry : items.entrySet()) {
-            if (entry.getValue() > 0) {
-                jdbc.update("INSERT INTO shopping_cart_items(user_id,variant_id,quantity) VALUES(?,?,?)",
-                    userId, entry.getKey(), entry.getValue());
-            }
-        }
+        carts.replaceCart(userId, items);
         return Map.of("ok", true, "items", items);
     }
 
@@ -218,36 +220,12 @@ public class UrbanController {
         Long userId = ((Number) user.get("id")).longValue();
         Map<String, Integer> items = parseItems(body.get("items"));
         if (items.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Your cart is empty.");
-
-        Map<String, Object> selected = rankStore(items);
-        if (selected == null) throw new ApiException(HttpStatus.BAD_REQUEST,
-            "No single nearby store has everything in your cart.");
-        String storeId = String.valueOf(selected.get("id"));
-        BigDecimal total = (BigDecimal) selected.get("total");
-
-        for (var entry : items.entrySet()) {
-            jdbc.update("UPDATE inventory SET reserved=reserved+? WHERE store_id=? AND variant_id=?",
-                entry.getValue(), storeId, entry.getKey());
-        }
-        String pickupCode = randomCode();
-        String deliveryCode = randomCode();
-        String itemsJson;
         try {
-            itemsJson = mapper.writeValueAsString(items);
-        } catch (Exception exception) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not create order.");
+            long orderId = orders.placeOrder(userId, String.valueOf(user.get("email")), items);
+            return Map.of("ok", true, "id", orderId);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
         }
-        jdbc.update("DELETE FROM shopping_cart_items WHERE user_id=?", userId);
-        jdbc.update("""
-            INSERT INTO shopping_carts(user_id) VALUES(?) ON CONFLICT(user_id) DO UPDATE SET updated_at=NOW()
-            """, userId);
-        Long orderId = jdbc.queryForObject("""
-            INSERT INTO orders(customer_email,customer_user_id,store_id,status,items,total,pickup_code,delivery_code,history)
-            VALUES(?,?,?,?,CAST(? AS jsonb),?,?,?,?::jsonb)
-            RETURNING id
-            """, Long.class, String.valueOf(user.get("email")), userId, storeId, "store_pending",
-            itemsJson, total, pickupCode, deliveryCode, "[{\"to\":\"store_pending\",\"note\":\"Placed\"}]");
-        return Map.of("ok", true, "id", orderId);
     }
 
     @PostMapping("/actions/{action}")
@@ -288,15 +266,27 @@ public class UrbanController {
                 clean(body.get("email")));
             case "assign-rider" -> {
                 String riderEmail = clean(body.get("riderEmail"));
-                jdbc.update("UPDATE orders SET rider_email=?, rider_user_id=(SELECT id FROM users WHERE email=?), status='rider_assigned' WHERE id=?",
-                    riderEmail, riderEmail, orderId);
+                deliveries.assignRider(orderId, riderEmail);
                 updateOrderStatus(orderId, "rider_assigned", "Rider assigned");
             }
-            case "pick-up-order" -> updateOrderStatus(orderId, "picked_up", "Picked up");
+            case "pick-up-order" -> {
+                try {
+                    deliveries.verifyPickup(orderId, clean(body.get("code")));
+                } catch (IllegalArgumentException exception) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+                }
+                updateOrderStatus(orderId, "picked_up", "Picked up");
+            }
             case "start-delivery" -> updateOrderStatus(orderId, "out_for_delivery", "Out for delivery");
             case "complete-delivery" -> {
+                try {
+                    deliveries.verifyDelivery(orderId, clean(body.get("code")));
+                } catch (IllegalArgumentException exception) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, exception.getMessage());
+                }
                 completeStock(orderId);
                 updateOrderStatus(orderId, "delivered", "Delivered");
+                payments.markCollected(orderId);
             }
             case "reject-order" -> updateOrderStatus(orderId, "cancelled", "Rejected by store");
         }

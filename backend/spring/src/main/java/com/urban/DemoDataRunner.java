@@ -82,6 +82,17 @@ public class DemoDataRunner implements ApplicationRunner {
               created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
             """);
+        jdbc.execute("""
+            CREATE TABLE IF NOT EXISTS payments (
+              id BIGSERIAL PRIMARY KEY,
+              order_id BIGINT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+              method TEXT NOT NULL,
+              status TEXT NOT NULL DEFAULT 'pending',
+              amount NUMERIC(10,2) NOT NULL,
+              collected_at TIMESTAMPTZ,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """);
 
         seedStore("A", "Sri Lakshmi Textiles", 14.912, 78.011, 10, 0.90);
         seedStore("B", "Balaji Men's Wear", 14.930, 78.020, 20, 0.80);
